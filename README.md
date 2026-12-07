@@ -1,10 +1,10 @@
 # Agro Business: O Jogo da Safra
 
-[![Capa do jogo: produtor e RTV diante de uma lavoura de soja ao pôr do sol](capa.png)](https://jrmoura42.github.io/jogo-da-safra/)
+[![Capa do jogo: produtor e RTV diante de uma lavoura de soja ao pôr do sol](capa.png)](https://agrobusinessbr.github.io/jogo-da-safra/)
 
 **Simulador do agronegócio brasileiro em pixel art, grátis e direto no navegador.**
 
-### [▶ Jogar agora](https://jrmoura42.github.io/jogo-da-safra/)
+### [▶ Jogar agora](https://agrobusinessbr.github.io/jogo-da-safra/)
 
 Funciona no celular e no computador, sem instalar nada e sem criar conta.
 
@@ -41,7 +41,7 @@ HTML, CSS e JavaScript puro, com Canvas 2D e Web Audio. O jogo inteiro está em 
 
 ## Opiniões e erros
 
-Achou um erro ou um preço fora da realidade? [Abra uma issue](https://github.com/jrmoura42/jogo-da-safra/issues).
+Achou um erro ou um preço fora da realidade? [Abra uma issue](https://github.com/agrobusinessbr/jogo-da-safra/issues).
 
 ## Aviso
 
