@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agro Business: O Jogo da Safra</title>
+<meta name="claude:search" content="Jogo de simulação do agronegócio brasileiro em pixel art, em português. A pessoa escolhe ser RTV de uma revenda ou produtor rural de soja no Cerrado, negocia insumos, conduz a lavoura, colhe e acerta as dívidas ao longo de seis safras. Visual retrô 16-bit, verde-escuro e amarelo soja. Simulador de fazenda, tycoon, jogo de negociação, farm business game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Press+Start+2P&display=swap">
+<style>
+/* VOICE jogo. IDEA cartucho 16-bit de gestão, computador de escritório de revenda
+   PICTURE cena em pixel art viva: fazenda, mesa de negócio, talhão por fase, silo
+   COLOUR verde muito escuro, grafite, amarelo soja; verde, laranja, vermelho e azul só como estado
+   TYPE Press Start 2P nos títulos, IBM Plex Mono nos dados
+   LAYOUT barra de status, cena larga, fala do personagem, painel em duas colunas; no celular empilha */
+:root{color-scheme:dark;--bg:#0c1c14;--pan:#2a302e;--pan2:#363e3b;--lin:#55605b;--ink:#f3f1e0;--mut:#b9c2b4;--soy:#f5c83b;--ok:#79cf5c;--al:#ff9d3d;--er:#ff7464;--inf:#7cc0ff;--px:"Press Start 2P",ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Mono",ui-monospace,Menlo,monospace;overflow-x:clip}
+h1,h2,h3{font-family:var(--px);font-weight:400;line-height:1.5;margin:0;text-wrap:balance}
+h2{font-size:15px;color:var(--soy)}h3{font-size:12px;margin:0 0 10px}p{margin:0 0 10px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{max-width:1120px;margin:auto;padding:0 16px 24px}
+button{font:600 15px/1.3 "IBM Plex Mono",monospace;color:var(--ink);background:var(--pan2);border:0;min-height:44px;padding:9px 14px;cursor:pointer;box-shadow:inset 2px 2px 0 #66736d,inset -2px -2px 0 #171c1a;text-align:left}
+button:hover:not(:disabled){background:#46514d}button:active:not(:disabled){box-shadow:inset -2px -2px 0 #66736d,inset 2px 2px 0 #171c1a}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--inf);outline-offset:2px}
+button:disabled{color:#98a29b;cursor:not-allowed;background:#252b29}
+button.go{background:var(--soy);color:#1b1a08;box-shadow:inset 2px 2px 0 #ffe98f,inset -2px -2px 0 #a67c12}button.go:hover:not(:disabled){background:#ffd95c}
+button.go:disabled{background:#4d4a35;color:#c5c0a0;box-shadow:none}
+button.on{background:#2f6a35;box-shadow:inset 2px 2px 0 #173b1c,inset -2px -2px 0 #63a867}
+button small{display:block;font-weight:400;font-size:13px;color:inherit;opacity:.88}
+</style></head><body>
+<div id="app">
+<style>
+#bar{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;padding:8px 0;min-height:60px}
+#bar b{display:block;font-size:16px;white-space:nowrap}#bar span{font-size:13px;color:var(--mut)}#bar .r{margin-left:auto;display:flex;gap:6px}
+#bar .r button{padding:6px 10px;font-size:13px}
+#scene{display:block;width:100%;height:270px;image-rendering:pixelated;border:4px solid #141a18;outline:2px solid var(--lin);background:#e88d4a}
+#hero{position:relative}#tit{position:absolute;left:0;right:0;top:26px;text-align:center;pointer-events:none;padding:0 12px}
+#tit h1{font-size:clamp(23px,5vw,44px);line-height:1.3;color:#fff3b8;text-shadow:3px 3px 0 #5a1f2a,6px 6px 0 #2b1020}#tit p{font:clamp(12px,1.8vw,16px) var(--px);color:#fff;text-shadow:2px 2px 0 #5a1f2a;margin-top:12px}
+#say{display:flex;gap:12px;align-items:flex-start;background:#141a18;border:2px solid var(--lin);padding:10px 12px;margin:8px 0}
+#say canvas{width:72px;height:72px;image-rendering:pixelated;flex:none}#say b{color:var(--soy)}#say p{margin:0}
+.two{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:10px;align-items:start}
+.pn{background:var(--pan);border:2px solid var(--lin);padding:14px}.pn+.pn{margin-top:10px}.two>.pn+.pn{margin-top:0}.w2{grid-template-columns:minmax(0,1fr) auto}#falou{flex:1 1 100%;margin:0;background:#141a18;border:2px solid var(--lin);padding:8px 10px;font-size:14px}#falou b{color:var(--soy)}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto 7em;gap:4px 10px;align-items:center;padding:5px 0;border-top:1px solid #47514c}
+.it small,.mu{color:var(--mut);font-size:13px}.it .v{text-align:right;white-space:nowrap}
+.st{display:flex;align-items:center}.st button{width:44px;text-align:center;padding:0}.st b{flex:none;width:2.4em;text-align:center}
+.kv{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding:3px 0}.kv b{white-space:nowrap;text-align:right}.kv.t{border-top:2px solid var(--lin);margin-top:6px;padding-top:8px;font-size:17px}
+.ok{color:var(--ok)}.al{color:var(--al)}.er{color:var(--er)}.inf{color:var(--inf)}.soy{color:var(--soy)}
+.mt{display:grid;grid-template-columns:minmax(0,11.5em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;padding:4px 0}.mt i{display:block;height:14px;background:#141a18}.mt i i{background:var(--c)}.mt b{text-align:right}
+.act{position:sticky;bottom:0;z-index:4;background:var(--bg);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px}.act .go{flex:1 1 220px;text-align:center}
+.lg{margin:0;padding:0;list-style:none;font-size:14px}.lg li{padding:5px 0;border-top:1px solid #47514c}
+#ov{position:fixed;inset:0;background:#06100bdd;display:grid;place-items:center;padding:16px;z-index:20;overflow:auto}#ov[hidden]{display:none}
+#ov>div{background:var(--pan);border:4px solid var(--soy);padding:18px;width:min(560px,100%)}#ov h2{margin-bottom:12px}#ov .row{display:grid;margin-top:14px}
+textarea{width:100%;height:90px;background:#141a18;color:var(--ink);border:2px solid var(--lin);font:16px monospace}
+.big{overflow-wrap:anywhere;font:clamp(18px,3vw,26px)/1.5 var(--px);color:var(--soy)}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}#scene{height:200px}#bar{gap:2px 14px}#bar b{font-size:14px}#bar .r{margin-left:0}.it{grid-template-columns:minmax(0,1fr) auto}.it .v{grid-column:1/-1;text-align:left;font-size:13px}.act{gap:6px}.w2.dv{grid-template-columns:minmax(0,1fr)}#bar .r button{min-height:40px}.kv>span{flex:1 1 0}#say canvas{width:54px;height:54px}.mt{grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3em}}
+</style>
+<div id="bar"></div>
+<div id="hero"><canvas id="scene" role="img" aria-label="Cena em pixel art da safra"></canvas><div id="tit"><h1>AGRO BUSINESS</h1><p>O jogo da safra</p></div></div>
+<div id="say" aria-live="polite"><canvas id="face" width="24" height="24"></canvas><p id="txt"></p></div>
+<main id="main"></main></div>
+<div id="ov" role="dialog" aria-modal="true" hidden><div id="box"></div></div>
+<script>
+// ===== MOTOR (sem interface) =====
+let S=null;
+const rnd=()=>{S.seed=S.seed*16807%2147483647;return (S.seed-1)/2147483646},rr=(a,b)=>a+rnd()*(b-a),cl=(x,a=0,b=100)=>Math.max(a,Math.min(b,x));
+const pick=a=>a[Math.floor(rnd()*a.length)];
+const R$=v=>{const a=Math.abs(v),s=v<0?'-':'';return s+'R$ '+(a>=999500?(a/1e6).toFixed(2).replace('.',',')+' mi':a>=1000?Math.round(a/1000)+' mil':Math.round(a))};
+const n0=v=>Math.round(v).toLocaleString('pt-BR'),n1=v=>v.toFixed(1).replace('.',',');
+const FASES=['Plantio (VE/V1)','Vegetativo (V2/Vn)','Florescimento (R1/R2)','Enchimento (R3/R6)','Maturação (R7/R8)'],CAL=[0,1,1,2,3,3,4,4];
+const MES=['1ª quinz. out','2ª quinz. out','1ª quinz. nov','2ª quinz. nov','1ª quinz. dez','2ª quinz. dez','1ª quinz. jan','2ª quinz. jan'];
+// preço de tabela em R$/ha por aplicação; ef = eficiência por alvo; f = fases permitidas
+const P={
+ sem1:{n:'Semente padrão',d:'potencial 66 sc/ha',p:420,k:'pl',m:1},
+ sem2:{n:'Semente elite',d:'potencial 74 sc/ha',p:620,k:'pl',m:1},
+ ts:{n:'Tratamento de semente + inoculante',d:'protege o estande',p:75,k:'pl',m:1},
+ npk:{n:'Adubo NPK 02-20-20',d:'300 kg/ha no sulco',p:960,k:'pl',m:1},
+ cal:{n:'Calcário',d:'1,5 t/ha, corrige o solo',p:270,k:'pl',m:1},
+ bio:{n:'Bionematicida',d:'segura nematoides',p:95,k:'pl',m:1},
+ gli:{n:'Glifosato',d:'folhas largas e capim novo',p:84,f:[0,1],ef:{fol:.65,cap:.4},m:4},
+ pre:{n:'Herbicida pré-emergente',d:'só no plantio, com residual',p:120,f:[0],ef:{fol:.6,cap:.6},res:2,m:2},
+ gra:{n:'Graminicida',d:'capim-amargoso',p:70,f:[1],ef:{cap:.85},m:3},
+ lag:{n:'Inseticida para lagarta',d:'lagartas desfolhadoras',p:85,f:[1,2,3],ef:{lag:.85},res:1,m:3},
+ per:{n:'Inseticida para percevejo',d:'proibido na florada',p:75,f:[1,3],ef:{per:.75},m:4},
+ fun:{n:'Fungicida sítio-específico',d:'ferrugem-asiática',p:165,f:[1,2,3],ef:{fer:.8,man:.4},res:1,m:4},
+ mul:{n:'Fungicida multissítio',d:'mancha-alvo, reforça ferrugem',p:70,f:[1,2,3],ef:{man:.65,fer:.4},res:1,m:4},
+ fol:{n:'Foliar Ca + B',d:'pegamento de flor e vagem',p:45,f:[1,2],ef:{},m:2},
+ des:{n:'Dessecante pré-colheita',d:'antecipa e protege a colheita',p:60,f:[4],ef:{},m:2}};
+const T={fol:{n:'Buva e caruru',w:.07,g:[18,16,4,2,0],x:[1,1,.5,.2,0],k:'d'},cap:{n:'Capim-amargoso',w:.06,g:[14,14,4,2,0],x:[1,1,.5,.2,0],k:'d'},
+ lag:{n:'Lagartas',w:.06,g:[6,16,14,8,0],x:[.3,1,1,.8,0],k:'i'},per:{n:'Percevejos',w:.1,g:[0,2,14,20,8],x:[0,0,.3,1,.3],k:'i'},
+ fer:{n:'Ferrugem-asiática',w:.16,g:[0,6,18,22,6],x:[0,.2,.8,1,.1],k:'f'},man:{n:'Mancha-alvo',w:.06,g:[2,8,12,14,4],x:[0,.5,.8,1,.1],k:'f'}};
+const W={reg:{n:'Chuva regular',w:46,h:[0,0,0,0,.005]},ver:{n:'Veranico',w:14,h:[.04,.03,.09,.1,0]},exc:{n:'Excesso de chuva',w:14,h:[.02,.01,.01,.01,.05]},cal:{n:'Calor forte',w:10,h:[.01,.01,.03,.03,0]},sec:{n:'Janela seca',w:14,h:[.01,0,.02,.02,0]},gra:{n:'Granizo',w:2,h:[.05,.07,.09,.09,.08]}};
+const D={casual:{n:'Casual',vol:.025,pr:.8,cl:.6,cr:1.25,co:-.02,cash:1.25},real:{n:'Realista',vol:.04,pr:1,cl:1,cr:1,co:0,cash:1},dif:{n:'Difícil',vol:.06,pr:1.2,cl:1.45,cr:.8,co:.012,cash:.8}};
+const ANO=[0,{n:'Primeira safra',o:'Aprender a negociar e conduzir a lavoura.'},{n:'Expansão',o:'Crescer em carteira ou em área.'},{n:'Concorrência agressiva',o:'A AgroRival baixou os preços. Proteja margem e relacionamento.'},{n:'Ano climático difícil',o:'Previsão de veranicos. Cuidado com dívida alta.'},{n:'Crise financeira',o:'Soja em baixa e crédito curto. Sobreviva.'},{n:'Expansão regional',o:'Última safra da campanha. Deixe seu legado.'}];
+const MOD={av:{n:'À vista',j:-.05,t:'5% de desconto, sai do caixa agora'},p90:{n:'30/60/90',j:.02,t:'+2%, três parcelas durante o ciclo'},saf:{n:'Prazo safra',j:.11,t:'+11%, vence após a colheita'},bar:{n:'Barter',j:.06,t:'+6%, pago em sacas com preço travado'}};
+const GAR={nen:{n:'Sem garantia',l:1,pen:'cobrança, juros e nome sujo'},avl:{n:'Aval',l:1.15,pen:'a cobrança vai para o avalista'},pnh:{n:'Penhor de safra',l:1.4,pen:'arresto judicial dos grãos armazenados'},ali:{n:'Alienação fiduciária',l:1.5,pen:'perda da máquina dada em garantia'},cpr:{n:'CPR física',l:1.4,pen:'entrega forçada dos grãos, com multa de 10%'}};
+const CLI={
+ seb:{n:'Sebastião',t:'Tradicional',ha:500,sc:82,rel:40,cash:1900,out:250,tec:55,w:{R:1.6},m:{av:80,p90:60,saf:65,bar:35},i:'Desconfiado com fornecedor e cuidadoso com dinheiro.',o:'seb'},
+ mar:{n:'Dona Marlene',t:'Técnica',ha:800,sc:75,rel:45,cash:1700,out:600,tec:90,w:{T:1.9},m:{av:65,p90:70,saf:75,bar:65},i:'Lê bula, compara ensaio e não aceita empurra.',o:'mar'},
+ jun:{n:'Juninho Prates',t:'Agressivo',ha:1200,sc:52,rel:55,cash:900,out:1450,tec:45,w:{C:1.9},m:{av:10,p90:35,saf:95,bar:85},i:'Quer crescer rápido e compra tudo no prazo.',o:'jun'},
+ osv:{n:'Seu Osvaldo',t:'Oportunista',ha:650,sc:68,rel:30,cash:1500,out:700,tec:60,w:{P:2},m:{av:75,p90:60,saf:70,bar:60},i:'Fecha com quem der o menor preço.',o:'osv'},
+ val:{n:'Valdir',t:'Enrolado',ha:900,sc:38,rel:50,cash:600,out:1900,tec:40,w:{C:1.6},m:{av:5,p90:40,saf:95,bar:60},i:'Simpático, promete muito, paga quando dá.',o:'val'}};
+const df=()=>D[S.dif];
+const market=()=>S.ano==5?.97:1;
+const tab=id=>Math.round(P[id].p*(S.idx[id]||1)*market());
+const CST=.8;
+function newFarm(id,c){return{id,ha:c.ha,cash:c.cash,score:c.sc,rel:c.rel,ca:Math.round(rr(50,78)),nem:Math.round(rr(15,60)),ban:Math.round(rr(25,60)),inv:{},ctr:[],patr:3e6}}
+function newGame(mode,dif){
+ S={v:1,mode,dif,seed:Math.floor(Math.random()*2e9)+7,ano:1,t:-1,px:120,idx:{},log:[],scr:'hub',farms:[],hist:[],up:{}};
+ if(mode=='prod'){S.farms=[newFarm('eu',{ha:500,cash:900e3*df().cash,sc:70,rel:45})];S.dv=[];S.did=1}
+ else{S.farms=['seb','mar','jun'].map(k=>newFarm(k,{...CLI[k],cash:CLI[k].cash*CLI[k].ha}));S.cash=15000;S.sk=50;S.tec=50;S.av=60;S.cap=2e6*df().cash;S.ped=0}
+ openYear();
+}
+function openYear(){
+ S.t=-1;S.px=cl(S.px*.5+60+rr(-5,5),98,140);if(S.ano==5)S.px*=.87;
+ S.idx={};for(const k in P)S.idx[k]=rr(.96,1.05);S.idx.npk=rr(.92,1.14);
+ S.rival=.02+df().co+(S.ano==3?.05:0);
+ for(const f of S.farms){f.inv={};f.ctr=f.ctr.filter(c=>c.car);f.done=0;f.riv=0;f.late=0;f.seen=null;f.need=[]}
+ if(S.mode=='rtv'){const pot=S.farms.reduce((s,f)=>s+f.ha*2800,0);S.meta=pot*[0,.5,.6,.55,.65,.42,.68][S.ano];S.fat=0;S.mrg=0;S.scr='hub';S.neg=null}
+ else{S.scr='nego';startNeg(S.farms[0])}
+}
+// necessidade técnica da área
+function need(f){return{sem1:0,sem2:1,ts:1,npk:1,cal:f.ca<66?1:0,bio:f.nem>34?1:0,gli:2,pre:1,gra:f.ban>32?1:0,lag:1,per:2,fun:2,mul:2,fol:1,des:1}}
+const listSum=(it,ha)=>Object.keys(it).reduce((s,k)=>s+it[k]*tab(k)*ha,0);
+function limit(f,g){return f.ha*40*f.score*df().cr*(S.ano==5?.75:1)*GAR[g].l-f.ctr.reduce((s,c)=>s+(c.mode=='av'?0:c.val),0)}
+function quote(f,n){const base=listSum(n.it,f.ha),liq=base*(1-n.d/100),tot=liq*(1+MOD[n.mode].j+(n.mode=='saf'&&S.ano==5?.03:0)),ex=base*((n.fre?.01:0)+(n.ass?.005:0)),pb=Math.round(S.px*.96);
+ return{base,liq,tot,mar:liq?(liq*(n.mode=='av'?.95:1)-base*CST-ex)/(liq*(n.mode=='av'?.95:1)):0,sc:Math.ceil(tot/pb),pb}}
+function tecScore(f,it){const nd=need(f);let ess=0,got=0,waste=0;const bad=[];
+ const sem=(it.sem1||0)+(it.sem2||0);ess+=600;got+=sem?600:0;if(sem>1){waste+=420;bad.push('sem1')}
+ for(const k in P){if(k[0]=='s'&&k[1]=='e')continue;const q=it[k]||0,x=nd[k];ess+=x*P[k].p;got+=Math.min(q,x)*P[k].p;if(q>x){waste+=(q-x)*P[k].p;bad.push(k)}}
+ return{s:cl(100*got/ess-waste/ess*260),cov:got/ess,bad}}
+const GM={nen:0,avl:-8,pnh:-12,ali:-24,cpr:-6};
+function startNeg(f,rep){
+ const nd=need(f),it={};for(const k in P)it[k]=nd[k];
+ const n={f:f.id,it,d:0,mode:'saf',gar:'nen',pac:5,arg:{},lev:0,alc:5,fre:0,ass:0,off:0,ct:null,msg:''};
+ if(S.mode=='prod'){ // Carlos empurra itens a mais
+  const ex=Object.keys(P).filter(k=>P[k].f&&k!='des'&&it[k]<P[k].m);for(let i=0;i<3;i++){const k=pick(ex);if(it[k]<P[k].m)it[k]++}
+  if(!it.cal&&rnd()<.5)it.cal=1;if(!it.bio&&rnd()<.5)it.bio=1;n.gar='pnh';
+  if(f.rj)n.mode='bar';if(!credOk(f,n))n.gar='ali';
+  for(let i=0;i<40&&!credOk(f,n);i++){const o=Object.keys(P).filter(k=>it[k]>(i<8?nd[k]:0)&&P[k].f);if(o.length)it[o.sort((a,b)=>P[b].p-P[a].p)[0]]--;else if(i>=8){if(it.cal)it.cal=0;else if(it.bio)it.bio=0;else if(it.sem2){it.sem2=0;it.sem1=1}else it.npk=0}}
+  n.say=['car',S.ano==1?'Bom dia! Montei o pacote completo dos seus '+f.ha+' hectares. Pode conferir item por item, mexer nas quantidades e me fazer uma contraproposta.':'Safra nova, pacote novo. Já separei o que a sua área precisa. Vamos conversar?'];
+ }else{for(const k in P)it[k]=['sem2','npk','ts'].includes(k)?1:0;n.say=[f.id,f.rel>60?'Pode entrar, o café está passado. O que você trouxe?':f.rel>35?'Tenho dez minutos. Me mostra o que você tem.':'Já comprei de vocês e me arrependi. Seja rápido.']}
+ S.neg=n;
+}
+const fam=id=>S.farms.find(f=>f.id==id);
+// S = .25P+.20R+.15T+.15C+.15F+.10H, com pesos ajustados pelo perfil
+function mix(v,w={}){const b={P:.25,R:.2,T:.15,C:.15,F:.15,H:.1};let s=0,t=0;for(const k in b){const q=b[k]*(w[k]||1);s+=q*v[k];t+=q}return s/t}
+const prob=s=>1/(1+Math.exp(-(s-61)/6));
+function scoreBuyer(f,n){const c=CLI[f.id],q=quote(f,n),riv=q.base*(1-S.rival),T0=tecScore(f,n.it),pr=q.tot*(n.mode=='av'?1:1/(1+MOD[n.mode].j));
+ const v={P:cl(58+(1-(n.mode=='av'?q.tot/.95:pr)/riv)*600+(n.arg.cmp||0)),R:f.rel,T:cl(T0.s*.8+20+(n.arg.val||0)+(n.ass?6:0)),C:cl(c.m[n.mode]+(n.mode=='bar'?0:GM[n.gar])+(n.fre?14:0)+(n.ass?8:0)),
+  F:n.mode=='av'?cl(110-q.tot/f.cash*55):n.mode=='bar'?cl(105-q.sc/(f.ha*60)*110):cl(40+f.score*.5),H:cl(S.sk+(n.arg.rel||0))};
+ if(n.mode=='av'&&q.tot>f.cash)v.F=v.C=0;return{v,s:mix(v,c.w),T0}}
+function scoreSeller(f,n){const q=quote(f,n),tol=3.5+f.rel/22+n.lev;
+ const v={P:cl(76-(n.d-tol)*11),R:f.rel,T:cl(tecScore(f,n.it).cov*100),C:cl({av:95,p90:78,saf:55,bar:78}[n.mode]+(n.mode=='saf'||n.mode=='p90'?{nen:0,avl:12,pnh:22,ali:28,cpr:22}[n.gar]:0)),F:cl(f.score+(n.mode=='av'?25:0)),H:cl(50+n.lev*6)};return{v,s:mix(v),q}}
+function credOk(f,n){if(n.mode=='av')return true;return quote(f,n).tot<=limit(f,n.mode=='bar'?'cpr':n.gar)}
+function propose(){const n=S.neg,f=fam(n.f);n.ct=null;
+ if(S.mode=='prod'){
+  if(!(n.it.sem1+n.it.sem2))return n.say=['car','Sem semente não tem safra, meu amigo. Coloca pelo menos uma no pedido.'],0;
+  const q=quote(f,n);if(n.mode=='av'&&q.tot>f.cash)return n.say=['car','À vista dá '+R$(q.tot)+' e o seu caixa tem '+R$(f.cash)+'. Vamos ver outra condição?'],0;
+  if(f.rj&&(n.mode=='saf'||n.mode=='p90'))return n.say=['rob','Cliente em recuperação judicial: só vendo à vista ou no barter.'],0;
+  if(!credOk(f,n))return n.say=['rob','O limite de crédito não cobre '+R$(q.tot)+' com '+GAR[n.mode=='bar'?'cpr':n.gar].n.toLowerCase()+'. Reforce a garantia, reduza o pedido ou pague à vista.'],0;
+  if(n.d<=n.off+.01)return close(f,n);
+  const r=scoreSeller(f,n);n.pac--;if(rnd()<prob(r.s+4)){return close(f,n)}
+  const tol=3.5+f.rel/22+n.lev,nv=Math.round(Math.max(n.off,Math.min(n.d-.5,n.off+(Math.min(n.d,tol)-n.off)*.65))*2)/2;n.off=nv;
+  n.ct={d:nv};n.say=['car',n.pac<=0?'Cheguei no meu limite. '+n1(nv)+'% é a última condição.':(n.d>tol+4?'Assim você me quebra! ':'Está quase. ')+'Consigo '+n1(nv)+'% de desconto'+(n.mode=='saf'&&n.gar=='nen'?'. Com uma garantia eu defendo mais com o Roberto.':'.')];return 0}
+ // jogador é o RTV
+ const q=quote(f,n);if(!q.base)return n.say=[f.id,'Proposta em branco não dá, né?'],0;
+ if(n.d>n.alc)return n.say=['rob','Esse desconto passa da sua alçada. Fale comigo antes.'],0;
+ if(!credOk(f,n)&&!n.lib)return n.say=['rob','Crédito bloqueado: '+R$(q.tot)+' passa do limite de '+R$(Math.max(0,limit(f,n.mode=='bar'?'cpr':n.gar)))+'. Peça garantia melhor ou reduza o pedido.'],0;
+ const r=scoreBuyer(f,n);n.pac--;n.last=r.s;
+ if(rnd()<prob(r.s))return close(f,n);
+ if(n.pac<=0||r.s<28){f.done=1;f.riv=1;f.rel=cl(f.rel-5);log(CLI[f.id].n+' fechou com a AgroRival.');S.neg=null;S.scr='hub';S.say=[f.id,'Vou fechar com a AgroRival. Quem sabe no repique a gente conversa.'];return -1}
+ const bad=r.T0.bad.filter(k=>n.it[k]>0),c=CLI[f.id];
+ if(bad.length&&rnd()*100<c.tec+10){const k=bad[0];n.ct={k,q:need(f)[k]};f.rel=cl(f.rel-3);n.say=['mcl','Não vejo necessidade de tanto '+P[k].n.toLowerCase()+' nesta área. Tire o excesso e a conversa continua.']}
+ else{const best=Object.keys(c.m).sort((a,b)=>c.m[b]-c.m[a])[0];
+  if(c.m[n.mode]<60&&best!=n.mode&&!(best=='av'&&q.tot>f.cash)){n.ct={mode:best};n.say=[f.id,'Nessa condição não fecho. Se for '+MOD[best].n.toLowerCase()+', a gente conversa.']}
+  else if(!n.fre&&rnd()<.4){n.ct={fre:1};n.say=[f.id,'E o frete? Entrega na fazenda por sua conta e eu penso melhor.']}
+  else if(r.T0.cov<.6&&c.tec>60&&rnd()<.6){n.say=['mcl','O programa está incompleto. Visite a lavoura e monte um pacote que cubra a safra toda.']}
+  else{const d=Math.round((n.d+rr(1.5,3))*2)/2;n.ct={d};n.say=[f.id,'A AgroRival está mais em conta. Faz '+n1(d)+'% de desconto?']}}
+ return 0}
+function applyCt(){const n=S.neg,c=n.ct;if(!c)return;if(c.d!=null)n.d=c.d;if(c.mode){n.mode=c.mode;if(c.mode=='av'||c.mode=='bar')n.gar='nen'}if(c.fre)n.fre=1;if(c.k)n.it[c.k]=c.q;n.ct=null}
+function close(f,n,riv){const q=quote(f,n),g=n.mode=='bar'?'cpr':n.mode=='av'?'nen':n.gar;
+ const c={mode:n.mode,gar:g,val:q.tot,sc:n.mode=='bar'?q.sc:0,d:n.d,ano:S.ano,cost:q.base*CST};
+ for(const k in n.it)f.inv[k]=(f.inv[k]||0)+n.it[k];
+ f.rel=cl(f.rel+5);f.done=1;
+ if(S.mode=='prod'){if(n.mode=='av')f.cash-=q.tot;else if(n.mode=='p90')addDebt(riv||'Revenda Cerrado',q.tot,g,{par:3,pv:q.tot/3});else addDebt(riv||'Revenda Cerrado',q.tot,g,{sc:c.sc});
+  f.sav=q.base*n.d/100;log('Contrato: '+R$(q.tot)+', '+MOD[n.mode].n.toLowerCase()+(g!='nen'?', '+GAR[g].n:'')+'.');S.neg=null;startSeason();return 1}
+ const T0=tecScore(f,n.it);f.ctr.push(c);if(n.mode=='av')f.cash-=q.tot;S.fat+=q.tot;S.mrg+=q.mar*q.tot;S.sk=cl(S.sk+1);
+ log(CLI[f.id].n+' fechou '+R$(q.tot)+' ('+MOD[n.mode].n.toLowerCase()+').');S.neg=null;S.scr='hub';S.say=[f.id,T0.cov>.8?'Negócio fechado. Agora quero ver você na lavoura.':'Fechado. O resto eu vejo durante o ciclo.'];return 1}
+function rivalBuy(){const n=S.neg,f=fam(n.f);n.d=Math.round((S.rival+.02)*200)/2;n.fre=n.ass=0;if(f.rj&&n.mode!='av')n.mode='bar';if(n.mode=='saf'||n.mode=='p90'){n.mode='saf';n.gar='pnh'}if(n.mode=='av'&&quote(f,n).tot>f.cash){n.mode=f.rj?'bar':'saf';n.gar='pnh'}
+ f.rel=cl(f.rel-20);if(rnd()<.35)f.late=1;close(f,n,'AgroRival');if(f.late)log('A AgroRival atrasou a entrega: plantio fora da janela ideal.')}
+function log(m){S.log.unshift(m);S.log.length=Math.min(S.log.length,14)}
+function addDebt(who,val,gar,o={}){S.dv.push({id:S.did++,who,val,gar,ren:0,...o})}
+function pay(f,v){f.cash-=v;if(f.cash<0&&S.mode=='prod'){const x=-f.cash;f.cash=0;let b=S.dv.find(d=>d.who=='Banco (giro)');if(b)b.val+=x;else addDebt('Banco (giro)',x,'ali',{giro:1})}}
+// ===== lavoura =====
+function startSeason(){S.t=0;S.scr='campo';S.ap=apMax();S.w=drawW();S.prev=fore(S.next=drawW());
+ for(const f of S.farms){if(S.mode=='rtv'){const nd=need(f);f.oth=0;if(!(f.inv.sem1||f.inv.sem2)){f.inv.sem2=1;f.oth+=620*f.ha}for(const k in P){if(k.startsWith('sem'))continue;const m=nd[k]-(f.inv[k]||0);if(m>0&&(k=='npk'||f.riv||(rnd()<.3+CLI[f.id].tec/300&&P[k].k=='pl'))){f.inv[k]=(f.inv[k]||0)+m;f.oth+=m*tab(k)*f.ha}}}
+  f.thr={fol:12+f.ban*.4,cap:6+f.ban*.4,lag:4,per:0,fer:0,man:4};f.dm={};for(const k in T)f.dm[k]=0;f.hid=0;f.hl={};f.res={};f.lst={};f.seen=null;f.fo=0;f.ds=0;f.fwd=[];f.need=[];f.man=f.late?.06:0;
+  f.yp=f.inv.sem2?74:66;f.eli=!!f.inv.sem2;if(!f.inv.npk)f.man+=.24;if(!f.inv.ts)f.man+=.045;if(f.inv.cal)f.ca=cl(f.ca+26);f.bio=!!f.inv.bio;for(const k in P)if(P[k].k=='pl')f.inv[k]=0;
+  if(S.mode=='rtv')aiField(f)}
+ S.say=S.mode=='prod'?['mcl','Plantadeira no campo! Você tem '+S.ap+' ações por quinzena. Monitore antes de aplicar: produto sem alvo é dinheiro jogado fora.']:['car','Plantio começou. Visite as lavouras: quem aparece no campo vende o repique e mantém o cliente.'];}
+const apMax=()=>S.mode=='prod'?4:3+(S.up.cam?1:0);
+function drawW(){const h=df().cl*(S.ano==4?2.1:1);let a=Object.entries(W).map(([k,w])=>[k,w.w*(k=='reg'||k=='sec'?1:h)]),t=a.reduce((s,x)=>s+x[1],0)*rnd();for(const[k,w]of a){t-=w;if(t<=0)return k}return'reg'}
+function fore(w){return rnd()<(S.up.est?.92:.65)?w:pick(Object.keys(W))}
+const fase=()=>CAL[Math.min(S.t,7)];
+// validador agronômico: r bloqueia, a alerta, v aprova
+function check(f,id,dose){const p=P[id],ph=fase(),o=[];let c='v';
+ if(dose>1)return{c:'r',m:['Dose acima da bula: bloqueada.']};
+ if(!p.f.includes(ph))return{c:'r',m:[id=='per'&&ph==2?'Inseticida na florada é risco para polinizadores: bloqueado.':'Fase errada: '+FASES[ph]+' não permite '+p.n.toLowerCase()+'.']};
+ if(f.lst[id]===S.t)return{c:'r',m:['Já aplicado nesta quinzena: respeite o intervalo.']};
+ if(dose<1)o.push('Dose abaixo da bula: controle fraco e risco de resistência.');
+ const al=Object.keys(p.ef);if(al.length){if(!f.seen||f.seen.t!=S.t)o.push('Lavoura sem monitoramento: alvo não confirmado.');else if(al.every(k=>f.thr[k]<15)&&id!='pre')o.push('Nenhum alvo acima do nível de controle.')}
+ if(S.w=='exc')o.push('Chuva demais: o produto pode ser lavado.');
+ if(o.length)c='a';else o.push('Aplicação adequada para a fase e o alvo.');return{c,m:o}}
+function spray(f,id,dose){const p=P[id];f.inv[id]=Math.max(0,f.inv[id]-dose);f.lst[id]=S.t;const e=(dose<1?.5:1)*(S.w=='exc'?.65:1);
+ for(const k in p.ef){f.thr[k]*=1-p.ef[k]*e;if(p.res)f.res[k]=Math.max(f.res[k]||0,p.res+1)}if(id=='fol'&&!f.fo)f.fo=1;if(id=='des')f.ds=1;if(dose<1)f.man+=.006}
+function aiField(f){const ph=fase();f.need=[];const u=id=>f.inv[id]>=1&&P[id].f.includes(ph)&&f.lst[id]!==S.t&&(spray(f,id,1),true);
+ if(ph==0)u('pre');if(ph==2||(ph==1&&S.t==2))u('fol');if(S.t==6)u('des');
+ const lim=40-CLI[f.id].tec*.2;for(const k of Object.keys(T).sort((a,b)=>f.thr[b]-f.thr[a]))if(f.thr[k]>lim){const c=Object.keys(P).filter(i=>P[i].ef&&P[i].ef[k]&&P[i].f.includes(ph)&&f.lst[i]!==S.t).sort((a,b)=>P[b].ef[k]-P[a].ef[k]);
+  if(!c.length||!c.some(u))if(c.length&&!f.need.includes(c[0]))f.need.push(c[0])}}
+function tickFarm(f){const ph=fase(),h=W[S.w].h[ph]*(S.w=='exc'&&ph==4&&f.ds?.3:1);f.hid=1-(1-f.hid)*(1-h);if(h>=.02)f.hl[S.w+ph]=(f.hl[S.w+ph]||0)+h;
+ for(const k in T){const t=T[k];f.dm[k]+=Math.max(0,f.thr[k]-20)/80*t.w*t.x[ph];
+  const wf=t.k=='f'?{exc:1.5,reg:1.1,ver:.5,sec:.5,cal:.8,gra:1}[S.w]:t.k=='i'?{exc:.7,ver:1.35,cal:1.35,sec:1.2,reg:1,gra:.8}[S.w]:1;
+  f.thr[k]=cl(f.thr[k]+t.g[ph]*df().pr*wf*rr(.6,1.4)*(f.res[k]>0?.4:1));if(f.res[k])f.res[k]--}}
+function advance(){
+ for(const f of S.farms){
+  if(S.mode=='rtv'){for(const id of f.need)if(rnd()<.45){f.inv[id]=(f.inv[id]||0)+1;f.oth+=tab(id)*1.08*f.ha;f.rel=cl(f.rel-2)}aiField(f)}
+  tickFarm(f);
+  if(S.mode=='prod'){pay(f,f.ha*150);for(const d of S.dv){if(d.giro)d.val*=1.025;if(d.par&&S.t%2==1){const v=Math.min(d.val,d.pv);d.val-=v;d.par--;pay(f,v);log('Parcela de '+R$(v)+' paga à '+d.who+'.')}}S.dv=S.dv.filter(d=>d.val>1)}
+ }
+ S.px=cl(S.px*(1+rr(-1,1)*df().vol*1.4),80,170);S.t++;
+ if(S.t>=8){harvest();return}
+ S.w=S.next;S.next=drawW();S.prev=fore(S.next);S.ap=apMax();for(const f of S.farms)if(S.mode=='rtv')aiField(f);
+ const ph=fase();S.say=S.mode=='prod'?['mcl',S.w=='ver'&&ph>=2?'Veranico justo em '+FASES[ph].toLowerCase()+'. Vai custar sacas.':['Mato novo é mato barato. Controle agora.','Olho no mato e nas lagartas: área foliar é produção.','Florada. Ferrugem entra agora, e inseticida de percevejo nem pensar.','Enchimento de grãos: percevejo e ferrugem tiram peso.','Reta final. Com chuva na previsão, dessecar ajuda a colher bem.'][ph]]:['car',['','Capim e buva escapando. Quem tem herbicida no barracão?','Florada chegando: é hora de falar de fungicida.','Enchimento de grãos. Repique de percevejo e ferrugem aparece agora.','Colheita perto. Confira quem deve e com qual garantia.'][ph]||'Visite as lavouras.'];
+ if(rnd()<.36)S.ev=pickEv();
+}
+function yieldOf(f){const df0=1-Object.values(f.dm).reduce((s,x)=>s*(1-x),1),dp=1-(1-(100-f.ca)/100*.16)*(1-f.nem/100*.18*(f.bio?.4:1)*(f.eli?.85:1));
+ return{hid:f.hid,fit:df0,sol:dp,man:cl(f.man,0,.6),y:f.yp*(f.fo?1.02:1)*(1-f.hid)*(1-df0)*(1-dp)*(1-cl(f.man,0,.6))}}
+const expY=f=>f.ha*yieldOf(f).y;
+function harvest(){for(const f of S.farms){f.yr=yieldOf(f);f.y=f.yr.y;f.prod=f.y*f.ha;f.ca=cl(f.ca-9);f.nem=cl(f.nem+(f.bio?-14:6));f.ban=cl(f.ban*.55+(f.thr.fol+f.thr.cap)*.3,10,90)}
+ S.scr='acerto';if(S.mode=='prod')setProd();else setRtv()}
+// ===== acerto do produtor =====
+function setProd(){const f=S.farms[0];f.gr=f.prod;f.rec=0;f.wait=0;f.c0=f.cash;f.dsum=S.dv.reduce((s,d)=>s+d.val,0);
+ for(const w of f.fwd){const q=Math.min(f.gr,w.q);f.gr-=q;f.cash+=q*w.p;f.rec+=q*w.p;if(q<w.q)pay(f,(w.q-q)*Math.max(8,S.px-w.p+10))}
+ for(const d of S.dv)if(d.sc){const q=Math.min(f.gr,d.sc),v=d.val/d.sc;f.gr-=q;f.rec+=q*v;d.val-=q*v;d.sc-=q;d.sc=Math.round(d.sc);if(d.sc<=0)d.val=0;else log('Faltaram '+n0(d.sc)+' sacas para honrar o barter.')}
+ S.dv=S.dv.filter(d=>d.val>1);f.op=f.ha*1400+f.ha*480;addDebt('Colheita, arrendamento e parcela de máquinas',f.op,'ali',{op:1});
+ S.say=['seb','Colheu '+n1(f.y)+' sacas por hectare, vizinho! Agora vem a parte difícil: vender na hora certa e pagar todo mundo.']}
+function sell(fr){const f=S.farms[0],q=fr>=1?f.gr:Math.min(f.gr,f.prod*fr);f.gr-=q;f.cash+=q*S.px;f.rec+=q*S.px;if(f.gr<1)f.gr=0}
+function waitM(){const f=S.farms[0];f.wait++;if(!S.up.arm)pay(f,f.gr*1.5);for(const d of S.dv)d.val*=d.giro?1.04:1.015;const o=S.px;S.px=cl(S.px*(1+rr(-.9,1.15)*df().vol*2.2),75,175);S.say=['seb',S.px>o?'Esperou e deu certo: a saca subiu para R$ '+n0(S.px)+'.':'O mercado virou. A saca caiu para R$ '+n0(S.px)+'.']}
+function payD(id){const f=S.farms[0],d=S.dv.find(x=>x.id==id),v=Math.min(f.cash,d.val);f.cash-=v;d.val-=v;if(d.sc)d.sc=Math.round(d.sc*d.val/(d.val+v));S.dv=S.dv.filter(x=>x.val>1)}
+function reneg(id){const f=S.farms[0],d=S.dv.find(x=>x.id==id),e=d.val*.3;if(f.cash<e)return S.say=['rob','Sem entrada de 30% eu não consigo renegociar.'];f.cash-=e;d.val=(d.val-e)*1.18;d.ren=S.ano;d.sc=0;f.score=cl(f.score-8);S.say=['rob','Fechado: 30% de entrada e o saldo, com 18%, para a próxima colheita.']}
+const open=()=>S.dv.filter(d=>(d.ren||0)<S.ano);
+function askRJ(){const f=S.farms[0];f.rj=1;f.score=15;let t=0;for(const d of open())if(d.gar!='cpr'&&d.gar!='ali'){t+=d.val;d.val=0}S.dv=S.dv.filter(d=>d.val>1);
+ if(t)for(let i=1;i<=3;i++)addDebt('Plano de RJ, parcela '+i,t*.65/3,'nen',{ren:S.ano+i-1,rj:1});f.cash=Math.max(0,f.cash-60000);log('Recuperação judicial deferida. CPR física e alienação ficaram de fora.');finish()}
+function finish(){const f=S.farms[0],ev=[];
+ for(const d of open()){if(f.cash>0){const v=Math.min(f.cash,d.val);f.cash-=v;d.val-=v;if(v>1)ev.push('Bloqueio judicial em conta: '+R$(v)+' para '+d.who+'.');if(d.val<=1)continue}f.score=cl(f.score-15);f.def=1;
+  if(d.gar=='pnh'||d.gar=='cpr'){const tot=d.val*(d.gar=='cpr'?1.1:1.08),v=Math.min(f.gr*S.px*.9,tot);f.gr-=v/(S.px*.9);d.val=tot-v;ev.push((d.gar=='cpr'?'CPR executada':'Arresto judicial dos grãos')+': '+R$(v)+' em soja para '+d.who+'.');if(d.val>1){d.gar='nen';d.val*=1.15;d.sc=0}}
+  else if(d.gar=='ali'){f.patr-=d.val*1.2;ev.push('Bens alienados foram tomados por '+d.who+': patrimônio caiu '+R$(d.val*1.2)+'.');d.val=0}
+  else if(d.gar=='avl'){ev.push('O avalista pagou '+R$(d.val)+'. Agora você deve a ele.');d.who='Avalista';d.val*=1.1;d.gar='nen';f.rel=cl(f.rel-15)}
+  else{d.val*=1.22;f.rel=cl(f.rel-15);ev.push(d.who+' entrou com cobrança: dívida subiu para '+R$(d.val)+'.');if(f.rj&&d.rj)f.fal=1}}
+ S.dv=S.dv.filter(d=>d.val>1);if(!f.def)f.score=cl(f.score+6,0,98);f.def=0;f.ev=ev;sell(1);
+ const deb=S.dv.reduce((s,d)=>s+d.val,0);f.liq=f.cash-deb-(f.net0??900e3*df().cash);f.net0=f.cash-deb;
+ S.hist.push({ano:S.ano,y:f.y,liq:f.liq,cash:f.cash,deb});S.scr='rel';
+ if(f.patr+f.cash-deb<=0||f.fal)S.over='ins';else if(S.ano>=6)S.over='fim'}
+function factors(f){const a=[];for(const k in T)if(f.dm[k]>.008)a.push([T[k].n,f.dm[k]]);for(const k in f.hl)a.push([W[k.slice(0,3)].n+' em '+FASES[+k[3]].toLowerCase(),f.hl[k]]);
+ if(f.yr.sol>.02)a.push(['Solo: acidez e nematoides',f.yr.sol]);if(f.yr.man>.02)a.push(['Manejo: adubo, semente tratada, dose ou atraso',f.yr.man]);return a.sort((x,y)=>y[1]-x[1]).slice(0,6)}
+// ===== acerto do RTV =====
+const ORD={ali:0,cpr:1,pnh:2,avl:4,nen:5};
+function setRtv(){S.rec=0;S.perd=0;S.due=0;for(const f of S.farms){const c=CLI[f.id];let m=f.prod*S.px*.97+f.cash-f.ha*(2600+500)-(f.oth||0);
+  const L=f.ctr.filter(x=>x.val>1&&x.mode!='av').sort((a,b)=>ORD[a.gar]-ORD[b.gar]);let bank=c.out*f.ha;f.unp=0;f.pd=0;f.ug='nen';
+  for(const x of f.ctr)if(x.mode=='av'){S.rec+=x.val;f.pd+=x.val;S.due+=x.val}
+  for(const x of L){S.due+=x.val;if(ORD[x.gar]>3&&bank){m-=bank;bank=0}const v=cl(m,0,x.val);m-=v;f.pd+=v;S.rec+=v;if(x.val-v>1){f.unp+=x.val-v;f.ug=x.gar}}
+  m-=bank;f.cash=cl(m,f.ha*250,f.ha*2600);f.score=cl(f.score+(f.unp>1?-18:4),5,97);f.ctr=[];f.st=f.unp>1?'pend':'ok'}
+ S.say=['rob','Hora da verdade. Comissão é sobre o que entra, não sobre o que você vendeu.']}
+function resolve(id,how){const f=fam(id),u=f.unp;let v=0,m='';
+ if(how=='ren'){v=0;f.ctr.push({mode:'saf',gar:f.ug,val:u*1.15,car:1});f.rel=cl(f.rel+6);m='Saldo de '+R$(u*1.15)+' renegociado para a próxima colheita.'}
+ else if(how=='aco'){v=u*({pnh:.8,cpr:.85,ali:.7,avl:.6,nen:.5}[f.ug]);f.rel=cl(f.rel-4);S.perd+=u-v;m='Acordo: entregou '+R$(v)+' em grãos.'}
+ else{const rj=f.ug!='cpr'&&f.ug!='ali'&&rnd()<.4;v=u*(rj?.12:{nen:.3,avl:.65,pnh:.92,cpr:.97,ali:.9}[f.ug]);f.rel=cl(f.rel-35);S.perd+=u-v;if(rj)f.score=12;m=rj?'Pediu recuperação judicial. Entraram só '+R$(v)+'.':(f.ug=='pnh'||f.ug=='cpr'?'A Justiça autorizou a medida sobre os grãos: ':'Garantia executada: ')+R$(v)+' recuperados.'}
+ S.rec+=v;f.pd+=v;f.st='res';f.m=m}
+function finishRtv(){const mg=S.fat?S.mrg/S.fat:0,late=S.farms.reduce((s,f)=>s+f.ctr.reduce((a,c)=>a+c.val,0),0),ina=S.due?(S.perd+late*.4)/S.due:0,com=S.rec*.006*(mg>.16?1.25:1);S.cash+=com;
+ let a=0;a+=S.fat>=S.meta?12:-(8+(1-S.fat/S.meta)*22);a+=mg>=.13?6:-8;a+=ina<=.05?8:-cl(ina*90,4,35);a-=S.ped>4?4:0;S.av=cl(S.av+a);S.cap+=S.rec*mg*.4-S.perd*.8-60000;S.ped=0;
+ S.r={mg,ina,com,a,fat:S.fat,meta:S.meta,rec:S.rec,perd:S.perd};S.hist.push({ano:S.ano,...S.r});S.scr='rel';if(S.cap<=0)S.over='queb';else if(S.av<=15)S.over='dem';else if(S.ano>=6)S.over='fim'}
+function nextYear(){S.ano++;if(S.mode=='rtv'&&(S.ano==2||S.ano==3)){const k=S.ano==2?'osv':'val';S.farms.push(newFarm(k,{...CLI[k],cash:CLI[k].cash*CLI[k].ha}));log(CLI[k].n+' entrou na sua carteira.')}S.say=null;openYear()}
+function ending(){const L=S.hist[S.hist.length-1];
+ if(S.over=='ins')return['Insolvência','As dívidas engoliram o patrimônio. A fazenda foi a leilão, mas a lição ficou: contrato se lê antes da colheita.'];
+ if(S.over=='dem')return['Demissão','Roberto chamou na sala e fechou a porta. Vender é metade do trabalho; a outra metade é receber com margem.'];
+ if(S.over=='queb')return['Quebra comercial','A revenda ficou sem liquidez e baixou as portas. Crédito solto derruba mais loja que concorrente.'];
+ if(S.mode=='prod'){const f=S.farms[0],n=f.cash-L.deb,y=S.hist.reduce((s,h)=>s+h.y,0)/S.hist.length;
+  if(f.rj)return['Recuperação judicial','Você chegou à sexta safra reorganizando dívidas. A fazenda continua de pé, e isso já é muito.'];
+  if(f.ha>=800&&n>2e6)return['Império agrícola','De 500 para '+f.ha+' hectares, com caixa no azul. A região inteira olha para a sua porteira.'];
+  if(n<=0)return['No vermelho','Você chegou à sexta safra devendo mais do que tem em caixa. A terra ainda é sua, mas o próximo ano começa negociando.'];
+  if(y>=60)return['Agricultor de referência','Média de '+n1(y)+' sc/ha. Dia de campo agora é na sua fazenda.'];
+  return n>1.5e6?['Legado','Patrimônio consolidado e a próxima geração pronta para assumir.']:['Pé no chão','Seis safras, nenhuma fortuna, nome limpo na praça. Ano que vem tem mais.']}
+ const ti=S.hist.reduce((s,h)=>s+h.ina,0)/S.hist.length,tf=S.hist.filter(h=>h.fat>=h.meta).length;
+ if(ti>.12)return['Crise de crédito','Muita venda, pouca cobrança. A carteira ficou grande e doente.'];
+ if(S.av>=75&&tf>=4)return['Líder regional','Meta batida, margem defendida e cliente que paga. A gerência regional é sua.'];
+ return tf>=4?['Rei do faturamento','Ninguém vendeu mais. Roberto só queria que a margem acompanhasse.']:['RTV de confiança','Você não foi o maior vendedor, mas todo produtor atende a sua ligação.']}
+// ===== eventos =====
+function pickEv(){const f=S.mode=='prod'?S.farms[0]:pick(S.farms);
+ return{id:pick(S.mode=='prod'?['trad','pulv','fals','dia','giro']:[...(S.fat&&S.mrg/S.fat<.14?['marg','marg']:[]),...(f.ctr.length?['conc','atra']:[]),'fiado','ment']),f:f.id,q:Math.round(rr(2,5))*1000}}
+function evOf(e){const f=fam(e.f),nm=S.mode=='rtv'?CLI[f.id].n:'',p=Math.round(S.px*1.03);
+ return{trad:{t:'Proposta da trading',x:'Uma trading oferece R$ '+p+' por saca, acima do mercado, para travar '+n0(e.q)+' sacas com entrega na colheita.',o:[['Travar',()=>{f.fwd.push({q:e.q,p});return'Preço travado em R$ '+p+'.'}],['Recusar',()=>'Você segue com a soja livre.']]},
+ pulv:{t:'Pulverizador quebrado',x:'A bomba do pulverizador parou no meio do talhão.',o:[['Consertar já por R$ 35 mil',()=>{pay(f,35e3);return'Máquina de volta no mesmo dia.'}],['Esperar a peça (perde 2 ações)',()=>{S.ap=Math.max(0,S.ap-2);return'A quinzena ficou mais curta.'}]]},
+ fals:{t:'Fungicida sem nota',x:'Um desconhecido oferece fungicida sítio-específico por metade do preço, sem nota e sem receituário.',o:[['Comprar',()=>{pay(f,tab('fun')*.5*f.ha);f.man+=.05;return'Era falsificado e queimou folha. Prejuízo e risco de multa.'}],['Recusar',()=>{f.score=cl(f.score+2);return'Dr. Marcelo aprovou: defensivo só com nota e receituário.'}]]},
+ dia:{t:'Dia de campo',x:'Carlos convida para o dia de campo da Revenda Cerrado.',o:[['Ir (gasta 1 ação)',()=>{S.ap=Math.max(0,S.ap-1);f.rel=cl(f.rel+9);f.seen={t:S.t};return'Boa conversa, e Carlos ainda passou monitorando a sua lavoura.'}],['Ficar na fazenda',()=>'Serviço não falta.']]},
+ giro:{t:'Gerente do banco',x:'O banco oferece R$ 200 mil de capital de giro. Você paga R$ 228 mil na colheita, com alienação de máquina.',o:[['Aceitar',()=>{f.cash+=2e5;addDebt('Banco (contrato)',228e3,'ali');return'Dinheiro na conta, dívida no papel.'}],['Agora não',()=>'Você dispensou o crédito.']]},
+ marg:{t:'Roberto questiona a margem',x:'“Sua margem média está em '+n1(100*S.mrg/(S.fat||1))+'%. Assim a conta não fecha.”',o:[['Defender a estratégia',()=>{if(rnd()*100<S.sk){S.av=cl(S.av+4);return'Roberto comprou o argumento: cliente fiel vale margem.'}S.av=cl(S.av-6);return'Roberto não se convenceu.'}],['Prometer corrigir',()=>{S.av=cl(S.av-2);return'Ele vai cobrar no acerto.'}]]},
+ conc:{t:'AgroRival no pátio',x:'A concorrente ofereceu 8% a menos para '+nm+' e quer tirar o cliente de você.',o:[['Cobrir com bonificação (R$ 30 mil da revenda)',()=>{S.cap-=3e4;f.rel=cl(f.rel+6);return nm+' ficou satisfeito com o gesto.'}],['Defender com técnica',()=>{const k=rnd()*100<S.tec;f.rel=cl(f.rel+(k?9:-7));return k?'Resultado de campo falou mais alto que preço.':'O argumento não colou.'}]]},
+ atra:{t:'Caminhão atrasado',x:'A entrega de '+nm+' atrasou e a janela de aplicação está fechando.',o:[['Frete expresso (R$ 15 mil da revenda)',()=>{S.cap-=15e3;f.rel=cl(f.rel+5);return'Chegou a tempo.'}],['Pedir paciência',()=>{f.rel=cl(f.rel-9);f.man+=.015;return nm+' perdeu dias bons de aplicação.'}]]},
+ fiado:{t:'Repique sem caixa',x:nm+' precisa de '+R$(f.ha*80)+' em produto agora e está sem dinheiro.',o:[['Vender no prazo, sem garantia',()=>evSell(f,'nen')],['Vender com penhor de safra',()=>rnd()<.75?evSell(f,'pnh'):(f.rel=cl(f.rel-3),'Não quis assinar o penhor.')],['Negar',()=>{f.rel=cl(f.rel-6);return nm+' não gostou.'}]]},
+ ment:{t:'Café com o Carlos',x:'O RTV veterano tem uma hora livre. O que você quer aprender?',o:[['Negociação',()=>{S.sk=cl(S.sk+4);return'“Escute mais do que fala.” Negociação +4.'}],['Agronomia',()=>{S.tec=cl(S.tec+4);return'“Quem conhece a praga não precisa dar desconto.” Técnica +4.'}]]}}[e.id]}
+function evSell(f,g){const v=f.ha*80;f.ctr.push({mode:'saf',gar:g,val:v*1.11,ano:S.ano});S.fat+=v*1.11;S.mrg+=v*1.11*.22;f.rel=cl(f.rel+6);for(const k in f.thr)f.thr[k]*=.75;return'Vendido: '+R$(v*1.11)+' para a colheita.'}
+
+function buyRep(id,q,mode){const f=S.farms[0],v=tab(id)*1.08*(1-(f.brg?.06:0))*f.ha*q;if(mode=='av'){if(f.cash<v)return'Caixa insuficiente para '+R$(v)+'.';f.cash-=v}else{if(f.rj||v*1.1>f.ha*40*f.score*df().cr*1.5-S.dv.filter(d=>!d.sc).reduce((s,d)=>s+d.val,0))return'Roberto negou: limite de crédito estourado.';addDebt('Revenda Cerrado (repique)',v*1.1,'pnh')}
+ f.inv[id]=(f.inv[id]||0)+q;f.rel=cl(f.rel+1);f.brg=0;log('Repique: '+P[id].n+', '+R$(mode=='av'?v:v*1.1)+'.');return''}
+function sellRep(f,id,pr,g){const v=tab(id)*f.ha*(1.08+pr/100),nd=f.need.includes(id);
+ if(!P[id].f.includes(fase())||!nd){f.rel=cl(f.rel-5);return[0,'mcl','Essa aplicação não tem alvo nesta fase. Assim você perde a confiança do produtor.']}
+ const s=58+(f.rel-45)*.3+(S.tec-50)*.35-pr*1.6+(g=='pnh'?-7:g=='av'?-6:4)+8;if(g=='av'&&f.cash<v)return[0,f.id,'À vista eu não tenho como.'];
+ if(rnd()>prob(s)){f.rel=cl(f.rel-1);return[0,f.id,'Está caro. Vou cotar na AgroRival.']}
+ f.inv[id]=(f.inv[id]||0)+1;f.need=f.need.filter(x=>x!=id);spray(f,id,1);const t=v*(g=='av'?.97:1.1);if(g=='av')f.cash-=t;f.ctr.push({mode:g=='av'?'av':'saf',gar:g=='av'?'nen':g,val:t,ano:S.ano});S.fat+=t;S.mrg+=t*(1-CST/(1.08+pr/100));f.rel=cl(f.rel+4);S.tec=cl(S.tec+.5);log('Repique para '+CLI[f.id].n+': '+P[id].n+', '+R$(t)+'.');return[1,f.id,'Chegou na hora certa. Pode mandar entregar.']}
+// ===== PIXEL ART =====
+const cv=document.getElementById('scene'),g=cv.getContext('2d'),red=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let CW=300,CH=90,fr=0;
+const R=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x|0,y|0,w|0,h|0)};
+const WHO={eu:['#b97a50','#3a2418','#c44f3a','hat','#e0c27a'],car:['#d69a6c','#5a5a5a','#2f7d46','cap','#f5c83b'],mcl:['#c98c62','#2b1d14','#e9ecec','gls',''],rob:['#e0ab82','#4a2d1a','#31558c','tie',''],
+ seb:['#a86b45','#d8d8d0','#d9b65a','hat','#b98d4b'],mar:['#c88960','#7a3b22','#a03e6b','bun',''],jun:['#d99b6e','#1c1512','#222a3a','cap','#d8453a'],osv:['#c08a66','#9a9a94','#6c8c4a','hat','#6a4a2c'],val:['#b87e58','#2a1a10','#d87a2c','hat','#efe3c0']};
+const NM={eu:'Você',car:'Carlos, RTV veterano',mcl:'Dr. Marcelo, consultor agronômico',rob:'Roberto, gerente da revenda'};
+function head(c,id,x,y,s,bl){const[sk,hr,sh,ty,hc]=WHO[id]||WHO.eu,q=(a,X,Y,w,h)=>{c.fillStyle=a;c.fillRect(x+X*s,y+Y*s,w*s,h*s)},dk='#0003';
+ q(sh,3,18,18,6);q(dk,3,18,3,6);q(sh,5,17,14,1);q(sk,9,15,6,4);q(dk,9,16,6,1);q(sk,7,6,10,10);q(sk,6,9,12,4);q(dk,7,6,2,10);q('#fff5',15,8,1,3);
+ if(bl)q('#402a1c',9,11,2,1),q('#402a1c',14,11,2,1);else{q('#fff',9,10,2,2);q('#fff',14,10,2,2);q('#1a1210',10,10,1,2);q('#1a1210',15,10,1,2)}q(hr,9,9,2,.6);q(hr,14,9,2,.6);q(dk,12,12,1,1);q('#7a2f25',11,14,4,.8);
+ if(ty=='hat'){q(hc,3,6,18,2);q(dk,3,7.4,18,.6);q(hc,7,2,10,4);q('#4a2d1a',7,5,10,1);q('#fff4',14,2,2,3);q(hr,6,8,1,3);q(hr,17,8,1,3);if(id=='seb'||id=='osv')q(hr,10,13,6,1)}
+ if(ty=='cap'){q(hc,7,3,10,4);q(hc,15,6,5,1);q('#fff',11,4,3,2);q(hr,6,7,1,4);q(dk,7,3,2,4);if(id=='car')q(hr,10,13,6,1)}
+ if(ty=='gls'){q(hr,7,3,10,3);q(hr,6,4,1,5);q(hr,17,4,1,4);q('#1d2a33',8,9.4,4,.6);q('#1d2a33',13,9.4,4,.6);q('#1d2a33',8,12,4,.6);q('#1d2a33',13,12,4,.6);q('#1d2a33',12,10,1,.6);q('#79cf5c',15,20,3,1)}
+ if(ty=='tie'){q(hr,7,3,10,3);q(hr,6,4,1,6);q(hr,17,4,1,6);q('#fff',10,17,5,3);q('#b3312b',12,18,1.4,6)}
+ if(ty=='bun'){q(hr,6,3,12,4);q(hr,5,5,2,9);q(hr,17,5,2,9);q(hr,10,0,5,3);q('#f5c83b',6,13,1,1);q('#f5c83b',17,13,1,1)}}
+function sky(a){const n=a.length,h=CH*.62/n;a.forEach((c,i)=>{R(c,0,i*h,CW,h+1);if(i)for(let x=i%2;x<CW;x+=2)R(c,x,i*h-1,1,1)})}
+function hills(c1,c2,y){for(let x=0;x<CW;x++){const a=y-6-Math.round(5*Math.sin(x/37)+3*Math.sin(x/13));R(c1,x,a,1,CH);}R(c2,0,y,CW,CH)}
+function cloud(x,y,c){R(c,x,y,22,4);R(c,x+4,y-3,11,3);R(c,x+10,y-5,6,2)}
+function silo(x,y){R('#8f9aa0',x,y-34,16,34);R('#c9d2d4',x+3,y-34,4,34);R('#6a757b',x+12,y-34,4,34);for(let i=4;i<34;i+=5)R('#0002',x,y-i,16,1);R('#767f85',x+1,y-37,14,3);R('#767f85',x+4,y-40,8,3)}
+function barn(x,y){R('#a13c2e',x,y-20,34,20);R('#7c2b22',x,y-20,6,20);for(let i=0;i<9;i++)R('#d9d3c2',x-2+i*2,y-21-i,38-i*4,1);R('#4a1a15',x+12,y-13,12,13);R('#e8dcc0',x+12,y-13,12,1);R('#e8dcc0',x+17,y-13,1,13)}
+function ipe(x,y){R('#4b2f1d',x,y-17,3,17);R('#4b2f1d',x-4,y-18,4,2);const c=['#f2b91d','#ffd84a','#d99612'];for(let i=0;i<34;i++){const a=i*2.4,r=Math.sqrt(i)*2.1;R(c[i%3],x+Math.cos(a)*r*1.3-1,y-25+Math.sin(a)*r*.8,4,3)}}
+function tractor(x,y,spr){R('#2f7d46',x+8,y-13,17,8);R('#54a866',x+8,y-13,17,2);R('#1f5730',x+8,y-7,17,2);R('#1d2a33',x+3,y-21,10,9);R('#9fd3e8',x+5,y-19,7,6);R('#2f7d46',x+2,y-22,12,2);R('#333',x+20,y-18,2,5);
+ for(const[a,r]of[[6,6],[22,4]]){R('#171717',x+a-r+1,y-r*2+1,r*2-2,r*2);R('#171717',x+a-r,y-r*2+2,r*2,r*2-3);R('#f5c83b',x+a-2,y-r-2,4,4)}
+ if(spr){R('#ddd',x-12,y-13,11,8);R('#888',x-12,y-6,11,2);R('#171717',x-9,y-5,5,5);R('#888',x-36,y-9,25,1);for(let i=0;i<8;i++)R('#d7f0ffaa',x-35+i*3,y-7+(fr+i)%3,1,5)}}
+function comb(x,y){R('#e2b022',x,y-20,28,14);R('#f9d85a',x,y-20,28,2);R('#a67c12',x,y-9,28,3);R('#9fd3e8',x+20,y-27,9,9);R('#e2b022',x+19,y-29,11,2);R('#b3312b',x+30,y-8,7,7);for(let i=0;i<3;i++)R('#eee',x+31+(fr+i*2)%6,y-8+i*2,1,2);R('#171717',x+19,y-10,10,10);R('#888',x+22,y-7,4,4);R('#171717',x+2,y-7,7,7)}
+function crop(y,ph,mato,doe){const n=[1,3,6,7,5][ph],cs=[['#6fae3e','#8fcf52'],['#3f8d35','#62b548'],['#2f7a30','#4fa340'],['#34782c','#5a9c3a'],['#b98f34','#dcb552']][ph];
+ for(let r=0,yy=y;yy<CH+6;r++){const s=1+r*.28,h=n*s,st=Math.max(4,Math.round(5+r*1.4));R(r%2?'#7d3b22':'#8a4527',0,yy,CW,6+r*2);
+  for(let x=(r*3)%st-st;x<CW;x+=st){const j=((x*7+r*13)%5+5)%5,sw=red?0:Math.round(Math.sin(fr/9+x/19+r)*.6);R(cs[0],x+sw,yy-h+j%2+3,st-1.5,h);R(cs[1],x+1+sw,yy-h+j%2+3,Math.max(1,st/3),Math.max(1,h/2));
+   if(ph==2&&j==1)R('#e6c9ff',x+2+sw,yy-h+4,1.5,1.5);if(ph==3&&j<2)R('#b7d36a',x+2+sw,yy-h/2+3,1,2.5);if(doe&&j==3)R('#c98a2b',x+1+sw,yy-h+4,2,2);if(mato&&(x*31+r*17)%11==0)R('#9be05a',x+2,yy-h-3,1.5,h+4)}
+  yy+=4+r*1.5}}
+function draw(){g.setTransform(1,0,0,1,0,0);const sc=S?S.scr:'tit',gy=Math.round(CH*.6);
+ if(sc=='nego'||sc=='rep'){const n=S.neg;R('#5b7560',0,0,CW,CH);for(let x=0;x<CW;x+=12)R('#547059',x,0,6,CH);R('#3d4f42',0,CH-30,CW,30);const m=CW>>1;
+  R('#e9dfc3',m-32,8,64,32);R('#8fcdea',m-30,10,60,28);R('#5a9c3a',m-30,27,60,11);for(let i=0;i<60;i+=5)R('#3f7d2f',m-30+i,29,2,9);R('#e9dfc3',m-1,8,2,32);cloud(m-24+(fr>>3)%34,17,'#fff');
+  R('#6a4a2c',m-84,14,34,22);R('#f1ead2',m-82,16,30,18);[6,9,7,12,15].forEach((h,i)=>R(i==4?'#d8453a':'#2f7d46',m-80+i*5.5,33-h,4,h));R('#6a4a2c',m+50,16,36,3);R('#6a4a2c',m+50,30,36,3);for(let i=0;i<6;i++){R(['#d8453a','#f5c83b','#31558c','#eee','#2f7d46','#d87a2c'][i],m+52+i*5.6,8+i%2,4,8-i%2);R(['#eee','#2f7d46','#f5c83b','#d87a2c','#31558c','#d8453a'][i],m+52+i*5.6,23,4,7)}
+  const L=S.mode=='prod'?'eu':n.f,Q=S.mode=='prod'?'car':'eu',sp=S.mode=='prod'?(n.say[0]):n.say[0],b=fr%46<2;head(g,L,m-78,CH-60,2,b);g.save();g.translate(2*m+0,0);g.scale(-1,1);head(g,Q=='eu'?'rtv':Q,m-78,CH-60,2,fr%53<2);g.restore();if(sp=='mcl'||sp=='rob')head(g,sp,m-12,CH-40,1,0);
+  R('#8a5a33',m-92,CH-16,184,16);R('#b57a48',m-92,CH-16,184,3);R('#f4f0e2',m-12,CH-13,24,9);for(let i=0;i<3;i++)R('#777',m-9,CH-11+i*2,18-i*4,1);R('#fff',m+22,CH-16,6,6);R('#4a2d1a',m+23,CH-15,4,1);if(!red)R('#fff8',m+24+(fr>>2)%2,CH-20-(fr>>1)%3,1,3);return}
+ if(sc=='campo'){const w=S.w,ph=fase(),f=S.farms[0],bad={exc:['#48566a','#5f6d80','#7a8794'],gra:['#3d4660','#58617c','#7d8aa0'],ver:['#f0b24a','#f6c86c','#fbe0a0'],cal:['#f08c3a','#f6ac5a','#fbd08a'],sec:['#4fa6dc','#82c4ea','#bfe3f2'],reg:['#5b9cc4','#84b8d4','#b5d6e0']}[w];sky(bad);
+  if('ver,cal,sec'.includes(w)){R('#fff3b8',CW-50,9,13,13);R('#fff3b8',CW-52,11,17,9)}hills('#5d7f5a','#4c7040',gy);const y=gy+3;barn(CW*.1,y);silo(CW*.1+40,y);silo(CW*.1+58,y);ipe(CW*.82,y+1);
+  const c={exc:'#8b95a5',gra:'#6d768c',reg:'#eef3f5'}[w]||'#fff9';for(let i=0;i<(w=='exc'||w=='gra'?7:3);i++)cloud((i*63+(fr>>2))%(CW+30)-25,10+i%3*7,c);
+  crop(y+2,ph,f.thr.fol+f.thr.cap>60,f.thr.fer+f.thr.man>60);const tx=(fr*1.2)%(CW+70)-35;if(S.t==0||S.fx>0)tractor(tx,CH-6,S.fx>0);
+  if(w=='reg'||w=='exc')for(let i=0;i<(w=='exc'?90:32);i++)R('#cfe6f5aa',(i*37-fr)%CW,(i*23+fr*5)%CH,1,4);if(w=='gra')for(let i=0;i<50;i++)R('#fff',(i*37)%CW,(i*29+fr*6)%CH,2,2);return}
+ if(sc=='acerto'||sc=='rel'){sky(['#f0a04b','#f5bb62','#f9d68a']);hills('#b98a4a','#a67a38',gy);const y=gy+4;for(let i=0;i<4;i++)silo(CW*.62+i*18,y);barn(CW*.62+76,y);ipe(CW*.1,y);crop(y+2,4,0,0);R('#a8743a',0,CH-13,CW,13);R('#8f602d',0,CH-13,CW,1);const x=(fr*.7)%(CW+120)-60;comb(x,CH-4);R('#31558c',x-30,CH-18,9,13);R('#9fd3e8',x-27,CH-16,5,5);R('#777',x-62,CH-17,31,11);R('#e6c15a',x-60,CH-20,27,4);for(const a of[-57,-40,-28])R('#171717',x+a,CH-8,5,5);return}
+ sky(['#4a2552','#8a3458','#c94f4f','#ee7d42','#f9b04e']);const m=CW>>1;R('#ffe08a',m-13,gy-27,26,30);R('#ffe08a',m-17,gy-22,34,25);for(let i=0;i<3;i++)R('#f9b04e',m-17,gy-6-i*6,34,1);for(let i=0;i<3;i++)cloud((i*97+(fr>>3))%(CW+30)-25,16+i*8,'#d8626a');hills('#6b3350','#3d4a2c',gy);const y=gy+3;barn(m-92,y);silo(m-56,y);silo(m+42,y);silo(m+60,y);ipe(m+92,y+1);ipe(m-122,y+2);crop(y+2,S?1:2,0,0);tractor((fr*.8+m-10)%(CW+60)-30,CH-5,0)}
+WHO.rtv=['#c98c62','#2b1d14','#2f7d46','cap','#e9ecec'];
+function fit(){const k=innerWidth<700?2:3;CW=Math.ceil(cv.clientWidth/k);CH=Math.ceil(cv.clientHeight/k);cv.width=CW;cv.height=CH;draw()}
+// ===== INTERFACE =====
+const $=id=>document.getElementById(id),B=(a,v,l,c='',dis='')=>`<button id="b-${a}-${v}" data-a="${a}" data-v="${v}" class="${c}" ${dis?'disabled':''}>${l}</button>`;
+const kv=(a,b,c='')=>`<div class="kv ${c}"><span>${a}</span><b>${b}</b></div>`,tone=(v,a,b)=>v>=a?'ok':v>=b?'al':'er';
+const store={get:k=>{try{return localStorage.getItem('agb:'+k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem('agb:'+k,v);return 1}catch{return 0}}};
+let slot=1,snd=store.get('snd')!='0',ac,pickM='rtv',pickD='real',slots={};
+function beep(a){if(!snd)return;try{ac=ac||new AudioContext();a.forEach((f,i)=>{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+i*.09;o.type='square';o.frequency.value=f;v.gain.setValueAtTime(.035,t);v.gain.exponentialRampToValueAtTime(.001,t+.09);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.1)})}catch{}}
+const OKS=[523,659,784],NO=[220,165];
+const clean=o=>typeof o=='string'?o.replace(/[<>&"'`]/g,''):Array.isArray(o)?o.map(clean):o&&typeof o=='object'?Object.fromEntries(Object.entries(o).map(([k,v])=>[clean(k),clean(v)])):o;
+var save=function(){if(!S)return;const j=JSON.stringify(S);slots[slot]=j;store.set('s'+slot,j)}
+function rd(i){const j=slots[i]||store.get('s'+i);try{const o=clean(JSON.parse(j));return o&&o.v==1?o:null}catch{return null}}
+const nome=id=>NM[id]||(CLI[id]&&(id=='seb'&&S.mode=='prod'?'Sebastião, seu vizinho':CLI[id].n))||'';
+function say(){const s=!S?['car','A safra está próxima e os produtores já começaram a comprar. Sua primeira negociação pode definir a temporada. De que lado da mesa você senta?']:S.neg?S.neg.say:S.say||['car','Escolha um cliente e abra a conversa. Visita técnica mostra do que a área precisa.'];
+ $('txt').innerHTML=`<b>${nome(s[0])}</b><br>${s[1]}`;const c=$('face').getContext('2d');c.fillStyle='#4c7040';c.fillRect(0,0,24,24);head(c,s[0],0,0,1)}
+function bar(){const r=`<div class="r">${B('snd','0',snd?'Som: ligado':'Som: mudo')}${S?B('menu','0','Menu'):''}</div>`;if(!S)return $('bar').innerHTML='<span>Campanha de seis safras no Cerrado goiano</span>'+r;
+ const i=(a,b,c='')=>`<div><span>${a}</span><b class="${c}">${b}</b></div>`,f=S.farms[0];
+ $('bar').innerHTML=i('Safra '+S.ano+' de 6',S.scr=='campo'?MES[S.t]:ANO[S.ano].n)+(S.mode=='prod'?i('Caixa',R$(f.cash),'soy')+i('Dívidas',R$(S.dv.reduce((s,d)=>s+d.val,0)))+i('Crédito',n0(f.score)+'/100',tone(f.score,60,35)):i('Seu bolso',R$(S.cash),'soy')+i('Vendas / meta',R$(S.fat).replace('R$ ','')+' / '+R$(S.meta).replace('R$ ',''),S.fat>=S.meta?'ok':'')+i('Avaliação',n0(S.av)+'/100',tone(S.av,50,30)))+i('Soja','R$ '+n0(S.px)+'/sc')+r}
+const V={
+tit(){const s=[1,2,3].map(i=>{const o=rd(i);return`<div class="it"><div>Slot ${i}<br><small>${o?(o.mode=='prod'?'Produtor':'RTV')+', safra '+o.ano+', '+D[o.dif].n.toLowerCase():'vazio'}</small></div>${o?B('load',i,'Continuar'):'<span></span>'}${B('new',i,o?'Recomeçar':'Novo jogo',o?'':'go')}</div>`}).join('');
+ return`<div class="two"><div class="pn"><h3>Sua carreira</h3><div class="row g">${B('mode','rtv','RTV da revenda<small>Venda insumos, defenda margem, escolha a quem dar crédito e receba no fim da safra.</small>',pickM=='rtv'?'on':'')}${B('mode','prod','Produtor rural<small>500 hectares de soja, caixa curto e um pacote de insumos na mesa para negociar.</small>',pickM=='prod'?'on':'')}</div>
+ <h3 style="margin-top:18px">Dificuldade</h3><div class="row g">${Object.entries(D).map(([k,d])=>B('dif',k,d.n+`<small>${{casual:'Clima manso, crédito solto',real:'Equilíbrio comercial e técnico',dif:'Crédito curto, clima bravo'}[k]}</small>`,pickD==k?'on':'')).join('')}</div></div>
+ <div class="pn"><h3>Campanhas</h3>${s}<p></p>${B('imp','0','Carregar por código')}</div></div><p class="mu" style="margin-top:12px">Doses, preços e regras jurídicas são simplificados para o jogo. Na lavoura, siga a bula e o receituário agronômico.</p>`},
+hub(){const all=S.farms.every(f=>f.done);return`<div class="two"><div class="pn"><h3>Sua carteira</h3>${S.farms.map(f=>{const c=CLI[f.id];return`<div class="it w2"><div><b>${c.n}</b> <span class="mu">${c.t}, ${n0(f.ha)} ha</span><br><small>${c.i}</small><br><small>Relação <b class="${tone(f.rel,60,35)}">${n0(f.rel)}</b>, crédito <b class="${tone(f.score,60,45)}">${n0(f.score)}</b>${f.ctr.some(x=>x.car)?', <b class="al">deve da safra passada</b>':''}</small></div>${f.done?`<b class="${f.riv?'er':'ok'}">${f.riv?'AgroRival':'Fechado'}</b>`:B('neg',f.id,'Negociar','go')}</div>`}).join('')}</div>
+ <div><div class="pn"><h3>${ANO[S.ano].n}</h3><p>${ANO[S.ano].o}</p>${kv('Meta de vendas',R$(S.meta))}${kv('Vendido',R$(S.fat),'t')}${kv('Margem média',S.fat?n1(100*S.mrg/S.fat)+'%':'0%')}${kv('Capital da revenda',R$(S.cap))}${kv('Negociação / técnica',n0(S.sk)+' / '+n0(S.tec))}</div>${logs()}</div></div><div class="act">${B('plant','0',all?'Começar o plantio':'Começar o plantio sem fechar todos','go')}</div>`},
+nego(){const n=S.neg,f=fam(n.f),q=quote(f,n),pr=S.mode=='prod',nd=need(f),kn=n.mcl||n.vis,g=n.mode=='bar'?'cpr':n.gar,lim=limit(f,g);
+ const its=Object.keys(P).map(k=>{const x=n.it[k],p=P[k],bad=k=='sem1'?(x&&n.it.sem2):x>nd[k],mis=k=='sem1'||k=='sem2'?!(n.it.sem1+n.it.sem2):x<nd[k];return`<div class="it"><div>${p.n}<br><small>${p.d}${kn?bad?` <b class="er">sobra: precisa de ${nd[k]}</b>`:mis?` <b class="al">falta: precisa de ${nd[k]||1}</b>`:' <b class="ok">adequado</b>':''}</small></div><div class="st">${B('q',k+':-1','−','',!x)}<b>${x}</b>${B('q',k+':1','+','',x>=p.m)}</div><div class="v">${R$(tab(k)*f.ha*x)}</div></div>`}).join('');
+ return`<div class="two"><div class="pn"><h3>Pacote para ${n0(f.ha)} ha</h3><p class="mu">Quantidade = número de aplicações na área toda.</p>${its}</div><div><div class="pn"><h3>Condições</h3><div class="kv" style="align-items:center"><span>Desconto</span><div class="st">${B('d','-0.5','−','',n.d<=0)}<b style="width:4em">${n1(n.d)}%</b>${B('d','0.5','+','',n.d>=20)}</div></div>
+ <div class="row g" style="grid-template-columns:1fr 1fr">${Object.entries(MOD).map(([k,m])=>B('pg',k,m.n,n.mode==k?'on':'')).join('')}</div><p class="mu" style="margin:6px 0 10px">${MOD[n.mode].t}</p>
+ ${n.mode=='saf'||n.mode=='p90'?`<div class="row g" style="grid-template-columns:1fr 1fr">${['nen','avl','pnh','ali'].map(k=>B('gr',k,GAR[k].n,n.gar==k?'on':'')).join('')}</div>`:''}${n.mode!='av'?`<p class="mu" style="margin-top:6px">${GAR[g].n}. Se não pagar: ${GAR[g].pen}.</p>`:''}
+ ${pr?'':`<div class="row g" style="grid-template-columns:1fr 1fr">${B('ex','fre','Frete grátis<small>custa 1%</small>',n.fre?'on':'')}${B('ex','ass','Assistência<small>custa 0,5%</small>',n.ass?'on':'')}</div>`}
+ ${kv('Tabela',R$(q.base))}${n.mode=='bar'?kv('Sacas a R$ '+q.pb,n0(q.sc)+' sc'):''}${n.mode!='av'?kv('Limite de crédito',`<span class="${q.tot>lim?'er':'ok'}">${R$(Math.max(0,lim))}</span>`):''}${pr?kv('Custo por hectare','R$ '+n0(q.tot/f.ha)):kv('Margem',`<span class="${tone(q.mar*100,14,9)}">${n1(q.mar*100)}%</span>`)+kv('Sua alçada',n1(n.alc)+'%')+kv('Caixa do cliente','cerca de '+R$(Math.round(f.cash/1e5)*1e5))}${kv('Total',R$(q.tot),'t')}</div>
+ <div class="pn"><h3>Cartas na mesa</h3><div class="row" style="display:grid">${pr?B('h','mcl','Chamar Dr. Marcelo<small>R$ 5 mil. Confere item por item e expõe exageros</small>','',n.mcl)+B('h','cot','Mostrar cotação da AgroRival<small>Pressiona o preço, desgasta a relação</small>','',n.cot)+B('h','par','Lembrar a parceria<small>Funciona melhor com boa relação</small>','',n.par)+B('riv','0',`Fechar com a AgroRival<small>${n1((S.rival+.02)*100)}% de desconto na hora. Prazo só com penhor, e a entrega pode atrasar</small>`)
+ :B('h','vis','Visita técnica<small>Mostra a necessidade real da área</small>','',n.vis)+B('h','val','Defender valor técnico<small>Depende da sua técnica</small>','',n.arg.val!=null)+B('h','rel','Puxar conversa<small>Depende da relação</small>','',n.arg.rel!=null)+B('h','cmp','Comparar custo por hectare<small>Depende da negociação</small>','',n.arg.cmp!=null)+B('h','ger','Ligar para o Roberto<small>Mais alçada ou crédito. Pedir demais queima você</small>','',n.ger)}</div></div></div></div>
+ <div class="act"><p id="falou"><b>${nome(n.say[0]).split(',')[0]}:</b> ${n.say[1]}</p>${pr?'':B('back','0','Voltar')}${n.ct&&n.pac>0?B('ct','0','Aceitar contraproposta'):''}${B('prop','0',pr?(n.d<=n.off?'Fechar contrato: ':'Propor: ')+R$(q.tot):'Fazer proposta: '+R$(q.tot),'go',n.pac<=0&&n.d>n.off)}<span class="mu" style="align-self:center">Paciência: ${'■'.repeat(Math.max(0,n.pac))}${'□'.repeat(5-Math.max(0,n.pac))}</span></div>`},
+campo(){const ph=fase(),pr=S.mode=='prod',last=S.t==7;const tp=`<div class="pn"><h3>${FASES[ph]}</h3>${kv('Tempo agora',W[S.w].n)}${kv('Previsão'+(S.up.est?' (92%)':' (65%)'),last?'colheita':W[S.prev].n)}${kv('Ações restantes',S.ap)}`,ac=`<div class="act">${B('adv','0',last?'Colher':'Avançar a quinzena','go')}</div>`;
+ const met=f=>Object.keys(T).map(k=>{const v=f.thr[k];return`<div class="mt"><span>${T[k].n}</span><i><i style="width:${v}%;--c:var(--${v>45?'er':v>20?'al':'ok'})"></i></i><b>${n0(v)}</b></div>`}).join('');
+ if(!pr)return`<div class="two"><div class="pn"><h3>Lavouras dos clientes</h3>${S.farms.map(f=>{const s=f.seen&&f.seen.t==S.t;return`<div style="border-top:1px solid #47514c;padding:10px 0"><div class="kv"><span><b>${CLI[f.id].n}</b> <span class="mu">relação ${n0(f.rel)}, crédito ${n0(f.score)}</span></span><b>${R$(f.ctr.reduce((a,c)=>a+c.val,0))}</b></div>${s?met(f)+`<div class="row" style="margin-top:8px">${f.need.length?f.need.map(k=>B('rep',f.id+':'+k,'Oferecer '+P[k].n.toLowerCase()+'<small>'+R$(tab(k)*1.08*f.ha)+'</small>','go',S.ap<1)).join(''):'<span class="ok">Lavoura coberta. Nada a vender agora.</span>'}</div>`:B('vis',f.id,'Visitar a lavoura (1 ação)','',S.ap<1)}</div>`}).join('')}</div><div>${tp}${kv('Vendido',R$(S.fat),'t')}${kv('Margem média',S.fat?n1(100*S.mrg/S.fat)+'%':'0%')}</div>${logs()}</div></div>${ac}`;
+ const f=S.farms[0],s=f.seen&&f.seen.t==S.t,ex=expY(f),tr=f.fwd.reduce((a,w)=>a+w.q,0)+S.dv.reduce((a,d)=>a+(d.sc||0),0);
+ return`<div class="two"><div><div class="pn"><h3>Monitoramento</h3>${s?met(f)+'<p class="mu">Acima de 20 já tira produtividade.</p>':'<p>Ninguém entrou na lavoura nesta quinzena. Sem monitorar, você aplica no escuro.</p>'}${f.rec1&&f.rec1.t==S.t?`<p class="inf">Dr. Marcelo recomenda: ${f.rec1.x}</p>`:''}<div class="row g">${B('mon','0','Monitorar<small>1 ação, R$ 2 mil</small>','',s||S.ap<1)}${B('cons','0','Chamar Dr. Marcelo<small>1 ação, R$ 6 mil, com receita</small>','',(f.rec1&&f.rec1.t==S.t)||S.ap<1)}</div></div>
+ <div class="pn"><h3>Barracão</h3><p class="mu">Saldo em aplicações para ${n0(f.ha)} ha.</p>${Object.keys(P).filter(k=>P[k].f).map(k=>{const x=f.inv[k]||0;return`<div class="it"><div>${P[k].n}<br><small>${P[k].d}</small></div><b class="${x?'':'mu'}">${n1(x).replace(',0','')}</b><div class="row" style="justify-content:flex-end">${x>=.5?B('ap',k,'Aplicar','',S.ap<1):B('buy',k,'Repique')}</div></div>`}).join('')}</div></div>
+ <div>${tp}${kv('Produtividade projetada',n1(ex/f.ha)+' sc/ha','t')}${kv('Custeio por quinzena',R$(f.ha*150))}</div><div class="pn"><h3>Mercado</h3>${kv('Soja hoje','R$ '+n0(S.px)+'/sc')}${kv('Já comprometido',n0(tr)+' sc')}${B('fwd','0','Travar 3 mil sacas a R$ '+Math.round(S.px*.97)+'<small>Entrega na colheita, até 60% da produção</small>','',tr+3000>ex*.6)}</div>${logs()}</div></div>${ac}`},
+acerto(){if(S.mode=='rtv'){const pend=S.farms.some(f=>f.st=='pend');return`<div class="pn"><h3>Quem pagou</h3>${S.farms.map(f=>`<div style="border-top:1px solid #47514c;padding:10px 0"><div class="kv"><span><b>${CLI[f.id].n}</b> <span class="mu">colheu ${n1(f.y)} sc/ha</span></span><b>Recebido ${R$(f.pd)}</b></div>${f.st=='pend'?`<p class="er">Faltaram ${R$(f.unp)}. Contrato: ${GAR[f.ug].n.toLowerCase()}.</p><div class="row g">${B('rs',f.id+':ren','Renegociar<small>Saldo com 15% para a próxima safra</small>')}${B('rs',f.id+':aco','Acordo em grãos<small>Recebe parte agora, sem briga</small>')}${B('rs',f.id+':exe','Ir à Justiça<small>'+(f.ug=='cpr'||f.ug=='ali'?'Garantia forte, fora da RJ':'Risco de o cliente pedir RJ')+'</small>')}</div>`:f.st=='res'?`<p class="al">${f.m}</p>`:`<p class="ok">${f.pd?'Tudo em dia.':'Sem contrato com você nesta safra.'}</p>`}</div>`).join('')}${kv('Total recebido',R$(S.rec),'t')}</div><div class="act">${B('fin','0','Ver relatório da safra','go',pend)}</div>`}
+ const f=S.farms[0],o=open(),fu=S.dv.filter(d=>d.ren>=S.ano);return`<div class="two"><div class="pn"><h3>Contas a pagar</h3>${o.length?o.map(d=>`<div class="it w2 dv"><div>${d.who}<br><small>${R$(d.val)}, ${GAR[d.gar].n.toLowerCase()}. Sem pagar: ${GAR[d.gar].pen}</small></div><div class="row">${B('pay',d.id,f.cash>=d.val?'Quitar':'Pagar parte','go',f.cash<1)}${d.ren||d.op||d.rj?'':B('ren',d.id,'Renegociar','',f.cash<d.val*.3)}</div></div>`).join(''):'<p class="ok">Nenhuma conta vencida. Nome limpo na praça.</p>'}${fu.length?`<p class="mu" style="margin-top:10px">Para as próximas safras: ${R$(fu.reduce((a,d)=>a+d.val,0))}</p>`:''}</div>
+ <div class="pn"><h3>Armazém</h3><div class="big">${n0(f.gr)} sc</div>${kv('Soja hoje','R$ '+n1(S.px))}${kv('Vale',R$(f.gr*S.px))}${kv('Caixa',R$(f.cash),'t')}<div class="row g" style="grid-template-columns:1fr 1fr;margin-top:8px">${B('sell','.25','Vender 25%','',!f.gr)}${B('sell','1','Vender tudo','',!f.gr)}</div><div class="row" style="display:grid;margin-top:8px">${B('wait','0',`Segurar um mês (${3-f.wait} restantes)<small>${S.up.arm?'Armazém próprio, sem custo':'R$ 1,50 por saca'}, e as dívidas rendem juros</small>`,'',f.wait>2||!f.gr)}</div></div></div>
+ <div class="act">${o.length&&!f.rj?B('rj','0','Pedir recuperação judicial'):''}${B('fin','0',o.length?'Encerrar com contas em aberto':'Fechar a safra','go')}</div>`},
+rel(){const end=S.over?ending():null,pr=S.mode=='prod',f=S.farms[0],im=v=>v>.07?['Alto','er']:v>.03?['Médio','al']:['Baixo','ok'];let a,b;
+ if(pr){const fa=factors(f),top=fa[0]?fa[0][0]:'';a=`<h3>Relatório da safra ${S.ano}</h3><div class="big">${n1(f.y)} sc/ha</div><p class="${f.liq>=0?'ok':'er'}">${f.liq>=0?'Lucro':'Prejuízo'} de ${R$(Math.abs(f.liq))}</p>${kv('Potencial da semente',f.yp+' sc/ha')}${[['Perda hídrica','hid'],['Pragas, doenças e mato','fit'],['Solo','sol'],['Manejo','man']].map(x=>kv(x[0],f.yr[x[1]]<.0005?'0%':'-'+n1(f.yr[x[1]]*100)+'%')).join('')}${kv('Economia na negociação',R$(f.sav||0),'t')}${f.ev.map(e=>`<p class="er">${e}</p>`).join('')}`;
+  b=`<h3>O que tirou sacas</h3>${fa.map(x=>kv(x[0],`<span class="${im(x[1])[1]}">${im(x[1])[0]}</span>`)).join('')||'<p>Safra quase perfeita.</p>'}<p style="margin-top:10px" class="inf">${f.yr.hid>.15?'Ano de seca pede menos dívida e preço travado cedo.':/Solo/.test(top)?'Invista em calcário e bionematicida no próximo pacote.':f.yr.fit>.12?'Monitore toda quinzena e controle antes de passar de 20.':f.liq<0?'A lavoura foi bem; o custo financeiro pesou. Negocie melhor o pacote.':'Boa condução. Dá para pensar em expandir.'}</p>`}
+ else{const r=S.r;a=`<h3>Relatório da safra ${S.ano}</h3><div class="big">${R$(r.fat)}</div><p class="${r.fat>=r.meta?'ok':'er'}">${r.fat>=r.meta?'Meta batida':'Abaixo da meta de '+R$(r.meta)}</p>${kv('Recebido',R$(r.rec))}${kv('Perdas com inadimplência',R$(r.perd))}${kv('Margem média',`<span class="${tone(r.mg*100,13,9)}">${n1(r.mg*100)}%</span>`)}${kv('Inadimplência',`<span class="${r.ina<=.05?'ok':'er'}">${n1(r.ina*100)}%</span>`)}${kv('Sua comissão',R$(r.com),'t')}`;
+  b=`<h3>Avaliação do Roberto</h3><div class="big">${n0(S.av)}/100</div><p>${r.a>=0?'Subiu':'Caiu'} ${n0(Math.abs(r.a))} pontos. ${r.ina>.05?'Dê menos prazo sem garantia a quem tem crédito baixo.':r.fat<r.meta?'Faltou volume: visite mais e feche o pacote completo.':r.mg<.13?'Defenda valor técnico antes de abrir desconto.':'Continue assim.'}</p>${kv('Capital da revenda',R$(S.cap))}`}
+ const up=pr?[['arr','Arrendar mais 100 ha','R$ 180 mil. Mais área, mais custo',18e4,0],['arm','Armazém próprio','R$ 350 mil. Segurar soja sem custo',35e4,S.up.arm],['est','Estação meteorológica','R$ 40 mil. Previsão 92% certa',4e4,S.up.est]]:[['cne','Curso de negociação','R$ 12 mil. Negociação +8',12e3,0],['cte','Curso de agronomia','R$ 12 mil. Técnica +8',12e3,0],['cam','Caminhonete nova','R$ 45 mil. Mais 1 visita por quinzena',45e3,S.up.cam]],ch=pr?f.cash:S.cash;
+ return(end?`<div class="pn" style="text-align:center"><div class="big">${end[0]}</div><p style="margin-top:8px">${end[1]}</p></div>`:'')+`<div class="two" style="margin-top:10px"><div class="pn">${a}</div><div class="pn">${b}</div></div>${end?'':`<div class="pn" style="margin-top:10px"><h3>Entressafra: investir</h3><div class="row g">${up.map(u=>B('up',u[0]+':'+u[3],u[1]+(u[4]?' (feito)':'')+`<small>${u[2]}</small>`,'',u[4]||ch<u[3])).join('')}</div></div>`}<div class="act">${end?B('exit','0','Voltar ao início','go'):B('next','0','Ir para a safra '+(S.ano+1)+': '+ANO[S.ano+1].n,'go')}</div>`}};
+const logs=()=>S.log.length?`<div class="pn"><h3>Caderneta</h3><ul class="lg">${S.log.slice(0,5).map(l=>`<li>${l}</li>`).join('')}</ul></div>`:'';
+function render(top){$('say').style.display=S&&S.scr=='nego'?'none':'';const id=document.activeElement&&document.activeElement.id;bar();say();$('main').innerHTML=V[S?S.scr:'tit']();$('tit').hidden=!!S;$('tit').style.display=S?'none':'';if(S){save();if(S.ev&&S.scr=='campo')evBox()}else slots.v=1;if(id&&$(id)&&$('ov').hidden)$(id).focus({preventScroll:true});if(top)scrollTo(0,0);draw()}
+let cb=[];function box(t,x,o){cb=o.map(z=>z[1]);$('box').innerHTML=`<h2>${t}</h2>${x}<div class="row">${o.map((z,i)=>B('cb',i,z[0],z[2]||'',z[3])).join('')}</div>`;$('ov').hidden=false;$('box').querySelector('button:not(:disabled)')?.focus()}
+const shut=()=>{$('ov').hidden=true;render()};
+function evBox(){const e=evOf(S.ev);box(e.t,`<p>${e.x}</p>`,e.o.map(([l,fn])=>[l,()=>{const m=fn();log(m);S.ev=null;save();box(e.t,`<p>${m}</p>`,[['Continuar',shut,'go']])}]))}
+const A={
+snd(){snd=!snd;store.set('snd',snd?1:0)},mode(v){pickM=v},dif(v){pickD=v},
+new(v){const go=()=>{slot=+v;newGame(pickM,pickD);$('ov').hidden=true;render(1)};if(rd(v))box('Recomeçar?','<p>A campanha salva neste slot será apagada.</p>',[['Apagar e começar',go],['Cancelar',shut,'go']]);else go();return 1},
+load(v){slot=+v;S=rd(v);render(1);return 1},
+imp(){box('Carregar por código','<p>Cole o código copiado no menu do jogo. Ele entra no primeiro slot vazio, ou no slot 3.</p><label for="cod">Código</label><textarea id="cod"></textarea><p id="cer" class="er"></p>',[['Carregar',()=>{try{const o=clean(JSON.parse(decodeURIComponent(escape(atob($('cod').value.trim())))));if(o.v!=1||!V[o.scr]||!o.farms.length)throw 0;const s=S;S=o;V[o.scr]();S=s;slot=[1,2,3].find(i=>!rd(i))||3;S=o;$('ov').hidden=true;render(1)}catch{S=null;$('cer').textContent='Código inválido. Copie de novo, inteiro.'}},'go'],['Cancelar',shut]]);return 1},
+menu(){save();const c=btoa(unescape(encodeURIComponent(JSON.stringify(S))));box('Menu',`<p>O jogo salva sozinho neste navegador, no slot ${slot}. Para continuar em outro aparelho, copie o código.</p><label for="cod">Código da campanha</label><textarea id="cod" readonly>${c}</textarea>`,[['Voltar ao jogo',shut,'go'],['Copiar código',()=>{const t=$('cod');t.select();const b=$('b-cb-1');Promise.resolve().then(()=>navigator.clipboard.writeText(t.value)).then(()=>b.textContent='Copiado').catch(()=>b.textContent='Selecionado: copie com Ctrl+C')}],['Sair para o início',()=>{S=null;shut()}]]);return 1},
+exit(){store.set('s'+slot,'');slots[slot]='';S=null;render(1);return 1},
+neg(v){S.scr='nego';startNeg(fam(v));render(1);return 1},back(){const f=fam(S.neg.f);if(S.neg.pac<5){f.done=1;f.riv=1;log(CLI[f.id].n+' não esperou e fechou com a AgroRival.')}S.neg=null;S.scr='hub'},
+q(v){const[k,d]=v.split(':'),n=S.neg;n.it[k]=cl(n.it[k]+ +d,0,P[k].m);if(d>0&&k=='sem1')n.it.sem2=0;if(d>0&&k=='sem2')n.it.sem1=0},d(v){S.neg.d=cl(S.neg.d+ +v,0,20)},pg(v){S.neg.mode=v},gr(v){S.neg.gar=v},ex(v){S.neg[v]=S.neg[v]?0:1},
+h(v){const n=S.neg,f=fam(n.f);
+ if(v=='mcl'){if(f.cash<5000)return;f.cash-=5000;n.mcl=1;const b=tecScore(f,n.it).bad;n.lev+=b.length?1.5:.5;n.say=['mcl',b.length?'Tem produto sobrando aqui: '+b.map(k=>P[k].n.toLowerCase()).join(', ')+'. Marquei na lista. Com isso na mesa, dá para apertar o preço.':'O programa faz sentido para a área. Pode discutir preço.']}
+ if(v=='cot'){n.cot=1;n.lev+=2+S.rival*20;f.rel=cl(f.rel-5);n.say=['car','AgroRival, né? Preço eles têm. Quero ver entregar no dia. Mas vamos lá, me diga quanto.']}
+ if(v=='par'){n.par=1;const k=rnd()*100<f.rel+10;n.lev+=k?2:0;n.say=['car',k?'Você tem razão, parceiro é parceiro. Vou me esforçar no desconto.':'A gente ainda está se conhecendo, né?']}
+ if(v=='vis'){n.vis=1;f.rel=cl(f.rel+2);n.say=[f.id,'Pode olhar a área à vontade. Solo, nematoide, banco de semente: está tudo aí.']}
+ if(v=='val'){const k=rnd()*100<S.tec+15;n.arg.val=k?18:-6;n.say=[f.id,k?'Agora você falou de resultado, não de produto. Gostei.':'Isso aí está no folheto. Quero ver no meu talhão.']}
+ if(v=='rel'){const k=rnd()*100<f.rel+20;n.arg.rel=k?20:-5;n.say=[f.id,k?'Rapaz, o neto já está andando! Mas e aí, e o preço?':'Vamos direto ao assunto.']}
+ if(v=='cmp'){const k=rnd()*100<S.sk+10;n.arg.cmp=k?14:-6;n.say=[f.id,k?'É, por hectare a diferença some mesmo.':'Na minha conta a AgroRival continua mais barata.']}
+ if(v=='ger'){n.ger=1;S.ped++;const q=quote(f,n),cov=tecScore(f,n.it).cov,g=n.mode=='bar'?'cpr':n.gar;if(S.ped>3)S.av=cl(S.av-3);
+  if(!credOk(f,n)){if(f.score>=45&&(g!='nen')&&q.tot<limit(f,g)*1.25){n.lib=1;n.say=['rob','Libero o crédito acima do limite, porque tem garantia. Se der errado, é na sua conta.']}else n.say=['rob','Crédito bloqueado. Sem uma garantia forte eu não assino.']}
+  else if(cov>.75){n.alc+=4;n.say=['rob','Pacote completo? Autorizo até '+n1(n.alc)+'% de desconto.']}else{n.alc+=1.5;n.say=['rob','Para pacote picado, só até '+n1(n.alc)+'%. Feche o programa inteiro e eu melhoro.']}}},
+ct(){applyCt();if(S.mode=='prod'){const r=propose();beep(r==1?OKS:NO);if(r==1){render(1);return 1}}},
+prop(){const r=propose();beep(r==1?OKS:NO);render(r!=0);return 1},riv(){box('Fechar com a AgroRival?','<p>A compra sai agora, com o pacote e o pagamento escolhidos. Há 35% de chance de atraso na entrega, e a relação com Carlos cai.</p>',[['Fechar com a AgroRival',()=>{rivalBuy();$('ov').hidden=true;render(1)}],['Voltar à mesa',shut,'go']]);return 1},
+plant(){const go=()=>{for(const f of S.farms)if(!f.done)f.riv=1;startSeason();$('ov').hidden=true;render(1)};if(S.farms.every(f=>f.done))go();else box('Começar o plantio?','<p>Quem não fechou com você vai comprar da AgroRival.</p>',[['Começar mesmo assim',go],['Voltar à carteira',shut,'go']]);return 1},
+adv(){S.fx=0;advance();beep(S.t>=8?OKS:[330,392]);render(1);return 1},
+mon(){const f=S.farms[0];S.ap--;pay(f,2000);f.seen={t:S.t}},
+cons(){const f=S.farms[0],ph=fase();S.ap--;pay(f,6000);f.seen={t:S.t};const r=[];if(ph==0&&!f.lst.pre&&f.lst.pre!==0)r.push('pre');for(const k in T)if(f.thr[k]>20){const c=Object.keys(P).filter(i=>P[i].ef&&P[i].ef[k]&&P[i].f.includes(ph)&&f.lst[i]!==S.t).sort((a,b)=>P[b].ef[k]-P[a].ef[k])[0];if(c&&!r.includes(c))r.push(c)}if((ph==1&&S.t==2||ph==2)&&!f.fo)r.push('fol');if(ph==4&&!f.ds)r.push('des');f.rec1={t:S.t,x:r.length?r.map(k=>P[k].n.toLowerCase()).join(', ')+'.':'não aplicar nada agora. Guarde o produto.'}},
+ap(k){const f=S.farms[0],c=check(f,k,1),l={v:['Verde: adequada','ok'],a:['Amarelo: atenção','al'],r:['Vermelho: bloqueada','er']}[c.c];const go=d=>()=>{const z=check(f,k,d);if(z.c=='r')return;S.ap--;spray(f,k,d);S.fx=1;log(P[k].n+(d<1?' em meia dose':'')+' aplicado.');beep([392,523]);shut()};
+ box(P[k].n,`<p class="${l[1]}"><b>${l[0]}</b></p>${c.m.map(m=>`<p>${m}</p>`).join('')}`,c.c=='r'?[['Entendi',shut,'go']]:[['Aplicar dose de bula',go(1),'go',f.inv[k]<1],['Aplicar meia dose<small>Economiza produto, controla metade e favorece resistência</small>',go(.5)],['Cancelar',shut]]);return 1},
+buy(k){const f=S.farms[0],v=()=>tab(k)*1.08*(1-(f.brg?.06:0))*f.ha,sh=m=>box('Repique: '+P[k].n,`<p>Carlos entrega amanhã. Preço de urgência: ${R$(v())} por aplicação.</p>${P[k].f.includes(fase())?'':'<p class="al">Atenção: este produto não é permitido na fase atual.</p>'}<p class="er">${m||''}</p>`,[['Comprar à vista',()=>{const e=buyRep(k,1,'av');e?sh(e):(beep(OKS),shut())},'go'],['Prazo safra (+10%, penhor)',()=>{const e=buyRep(k,1,'saf');e?sh(e):(beep(OKS),shut())}],['Pechinchar',()=>{if(f.bt==S.t)return sh('Carlos já deu a resposta nesta quinzena.');f.bt=S.t;f.brg=rnd()*100<f.rel?1:0;sh(f.brg?'Carlos tirou 6%.':'Carlos não mexeu no preço.')}],['Agora não',shut]]);sh();return 1},
+fwd(){S.farms[0].fwd.push({q:3000,p:Math.round(S.px*.97)});log('3.000 sacas travadas a R$ '+Math.round(S.px*.97)+'.')},
+vis(v){const f=fam(v);S.ap--;f.seen={t:S.t};f.rel=cl(f.rel+3);S.say=[v,f.need.length?'Ainda bem que veio. Olha o que está entrando na lavoura.':'Está limpa, graças a Deus. Toma um café.']},
+rep(v){const[i,k]=v.split(':'),f=fam(i);let pr=0;const go=g=>()=>{S.ap--;const r=sellRep(f,k,pr,g);S.say=[r[1],r[2]];beep(r[0]?OKS:NO);shut()},sh=()=>box('Repique: '+P[k].n,`<p>${CLI[i].n}, ${n0(f.ha)} ha. Valor: <b>${R$(tab(k)*f.ha*(1.08+pr/100))}</b></p>`,[['Preço: '+({'-6':'com desconto','0':'de urgência','8':'cheio, aproveitando a pressa'})[pr]+'<small>Toque para mudar</small>',()=>{pr=pr==0?8:pr==8?-6:0;sh()}],['Vender no prazo safra, sem garantia',go('nen'),'go'],['Vender no prazo safra, com penhor',go('pnh')],['Vender à vista',go('av')],['Cancelar',shut]]);sh();return 1},
+sell(v){sell(+v);beep(OKS)},wait(){waitM()},pay(v){payD(+v);beep([523])},ren(v){reneg(+v)},rs(v){const[i,h]=v.split(':');resolve(i,h)},
+rj(){box('Recuperação judicial','<p>Dívidas comuns, com aval ou penhor caem 35% e viram três parcelas anuais. CPR física e alienação fiduciária ficam de fora e podem ser executadas agora. Você perde o crédito a prazo, e só pode pedir uma vez.</p>',[['Pedir RJ',()=>{askRJ();$('ov').hidden=true;render(1)}],['Voltar',shut,'go']]);return 1},
+fin(){const go=()=>{S.mode=='prod'?finish():finishRtv();S.say=S.mode=='prod'?['mcl','Vamos olhar os números com calma. Aqui está por que a safra deu o que deu.']:['rob','Senta aí. Vamos passar a sua safra a limpo.'];beep(S.over&&S.over!='fim'?NO:OKS);$('ov').hidden=true;render(1)};if(S.mode=='prod'&&open().length)box('Encerrar com contas em aberto?','<p>Os credores vão agir conforme a garantia de cada contrato.</p>',[['Encerrar',go],['Voltar',shut,'go']]);else go();return 1},
+up(v){const[k,c]=v.split(':'),f=S.farms[0];if(S.mode=='prod'){f.cash-=c;f.net0-=c;if(k=='arr'){f.ha+=100;f.patr+=1e5}else{S.up[k]=1;f.patr+=c*.7}}else{S.cash-=c;if(k=='cne')S.sk=cl(S.sk+8);if(k=='cte')S.tec=cl(S.tec+8);if(k=='cam')S.up.cam=1}beep(OKS)},
+next(){nextYear();render(1);return 1},cb(v){const f=$('ov').hidden?0:cb[+v];f&&f();return 1}};
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;if(b.dataset.a!='cb')beep([440]);if(!A[b.dataset.a](b.dataset.v))render()});
+document.addEventListener('keydown',e=>{if($('ov').hidden)return;if(e.key=='Tab'){const l=[...$('box').querySelectorAll('button:not(:disabled),textarea')],i=l.indexOf(document.activeElement);e.preventDefault();l[(i+(e.shiftKey?-1:1)+l.length)%l.length]?.focus()}if(e.key=='Escape'&&!(S&&S.ev))shut()});
+const ro=new ResizeObserver(fit);ro.observe(cv);
+function boot(d){if(d&&d.S){S=clean(d.S);slot=d.slot||1}render();fit();if(!red)setInterval(()=>{if(!document.hidden){fr++;draw()}},110)}
+window.claude?.hot?.snapshot?.(()=>({S,slot}));window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+</script></body></html>
